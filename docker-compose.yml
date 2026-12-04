@@ -1,0 +1,12 @@
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"   # наружу — через nginx/Caddy с HTTPS
+    env_file: backend/.env
+    volumes:
+      - mediacenter-data:/data
+
+volumes:
+  mediacenter-data:

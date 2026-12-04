@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Онлайн-запись в Медиа-центр: выберите свободный день и время за минуту." />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      // Тема до загрузки приложения — без белой вспышки в тёмной теме
+      try {
+        var t = localStorage.getItem('mc-theme')
+        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t
+      } catch (e) {}
+    </script>
+    <style>
+      html { background: #f7faf4; }
+      @media (prefers-color-scheme: dark) { html:not([data-theme='light']) { background: #0b0f0c; } }
+      html[data-theme='dark'] { background: #0b0f0c; }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wdth,wght@8..144,25..151,100..1000&display=swap"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL@20..48,400..500,0..1&icon_names=add,arrow_back,calendar_month,call,check,check_circle,chevron_left,chevron_right,close,cloud_off,dark_mode,date_range,error,event_available,event_busy,event_note,event_upcoming,info,key,light_mode,lock,lock_clock,login,logout,mail,person,refresh,save,schedule,spa,today,undo,wb_twilight&display=block"
+    />
+    <!-- icon_names — только используемые иконки (в разы легче). Новая иконка в коде → добавить сюда, по алфавиту -->
+    <title>Запись — Медиа-центр</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

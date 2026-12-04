@@ -1,0 +1,63 @@
+/** Работа с датами вида YYYY-MM-DD без часовых поясов (это «календарные» даты центра). */
+
+export const pad = (n: number) => String(n).padStart(2, '0')
+
+export const ymd = (y: number, m: number, d: number) => `${y}-${pad(m + 1)}-${pad(d)}`
+
+export function parseYmd(s: string) {
+  const [y, m, d] = s.split('-').map(Number)
+  return { y, m: m - 1, d }
+}
+
+export const daysInMonth = (y: number, m: number) => new Date(y, m + 1, 0).getDate()
+
+/** День недели, где 0 = понедельник */
+export const weekdayMon = (y: number, m: number, d: number) => (new Date(y, m, d).getDay() + 6) % 7
+
+const MONTHS = [
+  'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+  'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
+]
+export const monthName = (m: number) => MONTHS[m]
+
+export function formatLongDate(s: string) {
+  const { y, m, d } = parseYmd(s)
+  const text = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).format(
+    new Date(y, m, d),
+  )
+  return text[0].toUpperCase() + text.slice(1)
+}
+
+/** Время слота в часовом поясе центра, а не браузера */
+export function formatTime(iso: string, timeZone: string) {
+  return new Intl.DateTimeFormat('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone }).format(
+    new Date(iso),
+  )
+}
+
+export function hourIn(iso: string, timeZone: string) {
+  return Number(
+    new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(
+      new Date(iso),
+    ),
+  )
+}
+
+export function addDays(s: string, n: number) {
+  const { y, m, d } = parseYmd(s)
+  const dt = new Date(Date.UTC(y, m, d + n))
+  return ymd(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate())
+}
+
+/** Календарная дата (YYYY-MM-DD) момента iso в часовом поясе центра */
+export function dateIn(iso: string, timeZone: string) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(iso))
+}
+
+export function plural(n: number, one: string, few: string, many: string) {
+  const mod10 = n % 10
+  const mod100 = n % 100
+  if (mod10 === 1 && mod100 !== 11) return one
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
+  return many
+}

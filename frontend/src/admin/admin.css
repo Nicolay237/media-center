@@ -1,0 +1,682 @@
+/* ---------- Админка ---------- */
+.topbar--admin {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand__suffix {
+  padding: 2px 10px;
+  border-radius: var(--shape-full);
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.admin-view {
+  animation: rise var(--spring-default-dur) var(--spring-fast) both;
+}
+
+/* Сегментированные вкладки с «бегунком» */
+.segmented {
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin: 8px 0 24px;
+  padding: 4px;
+  border-radius: var(--shape-full);
+  background: var(--md-sys-color-surface-container-high);
+}
+.segmented button {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface-variant);
+  cursor: pointer;
+  transition: color var(--effects-dur) var(--effects);
+  --md-icon-size: 20px;
+}
+.segmented button[data-active] {
+  color: var(--md-sys-color-on-primary);
+}
+.segmented__thumb {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: var(--shape-full);
+  background: var(--md-sys-color-primary);
+  transition: translate var(--spring-default-dur) var(--spring-fast);
+}
+.segmented__thumb[data-index='1'] {
+  translate: 100% 0;
+}
+
+/* Вход */
+.login {
+  display: grid;
+  gap: 16px;
+  max-width: 440px;
+  margin: 24px auto;
+  padding: 40px 32px 32px;
+  text-align: center;
+}
+.login[data-shake] {
+  animation: shake 500ms var(--effects) both;
+}
+@keyframes shake {
+  20%,
+  60% {
+    translate: -10px 0;
+  }
+  40%,
+  80% {
+    translate: 10px 0;
+  }
+}
+.login__badge {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: 72px;
+  height: 72px;
+  border-radius: var(--shape-l);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  --md-icon-size: 32px;
+  animation: morph 6s ease-in-out infinite;
+}
+.login__title {
+  margin: 0;
+  font-size: 1.75rem;
+  font-weight: 800;
+  font-variation-settings: 'wdth' 115;
+  letter-spacing: -0.02em;
+}
+.login__text {
+  margin: -8px 0 8px;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.login md-outlined-text-field {
+  text-align: left;
+}
+.login__badge[data-locked] {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+.lockout {
+  display: grid;
+  gap: 6px;
+  padding: 16px;
+  border-radius: var(--shape-l);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  font-size: 0.875rem;
+  animation: pop var(--spring-fast-dur) var(--spring-fast) both;
+}
+.lockout__timer {
+  font-size: 2.25rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: 'wdth' 120;
+  line-height: 1;
+}
+
+/* Статистика */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.stat {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 14px;
+  align-items: center;
+  padding: 18px 20px;
+  border-radius: var(--shape-xl);
+  background: var(--md-sys-color-surface-container-low);
+  animation: pop var(--spring-default-dur) var(--spring-fast) both;
+  transition: translate var(--spring-fast-dur) var(--spring-fast), border-radius var(--spring-fast-dur) var(--spring-fast);
+}
+.stat:nth-child(2) {
+  animation-delay: 60ms;
+}
+.stat:nth-child(3) {
+  animation-delay: 120ms;
+}
+.stat:hover {
+  translate: 0 -3px;
+  border-radius: var(--shape-l);
+}
+.stat__icon {
+  grid-row: span 2;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--shape-m);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.stat:first-child .stat__icon {
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.stat__value {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: 'wdth' 120;
+}
+.stat__label {
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Панель фильтров */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-right: auto;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--shape-s);
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  --md-icon-size: 18px;
+  transition:
+    border-radius var(--spring-fast-dur) var(--spring-fast),
+    background var(--effects-dur) var(--effects),
+    padding var(--spring-fast-dur) var(--spring-fast);
+}
+/* Радиус пилюли — половина высоты, а не --shape-full (999px): пружина с перелётом
+   при возврате от 999px к 12px уводит радиус в минус, и чип на миг становится квадратным */
+.chip:hover {
+  border-radius: 18px;
+}
+.chip[data-selected] {
+  padding-left: 10px;
+  border-color: transparent;
+  border-radius: 18px;
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+.chip[data-selected] md-icon {
+  animation: pop var(--spring-fast-dur) var(--spring-fast) both;
+}
+.switch-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+.refresh[data-spinning] md-icon {
+  animation: spin 800ms linear infinite;
+}
+
+/* Список записей */
+.day-groups {
+  display: grid;
+  gap: 20px;
+}
+.day-group {
+  animation: rise var(--spring-default-dur) var(--spring-fast) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.day-group__title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 8px 10px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.day-group__title::first-letter {
+  text-transform: uppercase;
+}
+.day-group__count {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.booking-list {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.booking {
+  display: grid;
+  grid-template-columns: 88px 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 16px 14px 20px;
+  background: var(--md-sys-color-surface-container-low);
+  border-radius: var(--shape-xs);
+  animation: slide-in var(--spring-default-dur) var(--spring-fast) both;
+  animation-delay: calc(var(--i, 0) * 40ms + 80ms);
+  transition:
+    border-radius var(--spring-fast-dur) var(--spring-fast),
+    background var(--effects-dur) var(--effects),
+    opacity var(--effects-dur) var(--effects);
+}
+.booking:first-child {
+  border-top-left-radius: var(--shape-xl);
+  border-top-right-radius: var(--shape-xl);
+}
+.booking:last-child {
+  border-bottom-left-radius: var(--shape-xl);
+  border-bottom-right-radius: var(--shape-xl);
+}
+.booking:hover {
+  border-radius: var(--shape-xl);
+  background: var(--md-sys-color-surface-container);
+}
+.booking[data-status='cancelled'] {
+  opacity: 0.6;
+}
+.booking[data-status='cancelled'] .booking__start {
+  text-decoration: line-through;
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    translate: -16px 0;
+  }
+}
+.booking__time {
+  display: grid;
+}
+.booking__start {
+  font-size: 1.5rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  font-variation-settings: 'wdth' 115;
+  color: var(--md-sys-color-primary);
+}
+.booking__end {
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.booking__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.booking__contacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 4px;
+  font-size: 0.875rem;
+  --md-icon-size: 16px;
+}
+.booking__contacts a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: none;
+}
+.booking__contacts a:hover {
+  color: var(--md-sys-color-primary);
+}
+.booking__body,
+.booking__name,
+.booking__contacts a,
+.booking__comment {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.booking__comment {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--shape-s);
+  background: var(--md-sys-color-surface-container-high);
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+}
+.status {
+  padding: 2px 10px;
+  border-radius: var(--shape-full);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.status[data-status='pending'] {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+.status[data-status='cancelled'] {
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+}
+.confirm {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  animation: pop var(--spring-fast-dur) var(--spring-fast) both;
+}
+.danger {
+  --md-filled-button-container-color: var(--md-sys-color-error);
+  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
+  --md-filled-button-container-height: 40px;
+}
+.empty--admin {
+  min-height: 320px;
+}
+
+/* Расписание */
+.schedule {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
+  padding-bottom: 96px;
+}
+.schedule .card {
+  padding: 24px;
+}
+.schedule__rules {
+  display: grid;
+  gap: 16px;
+}
+.schedule__rules md-outlined-select {
+  width: 100%;
+}
+.section-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.section-head h2 {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+.section-head p {
+  margin: 4px 0 0;
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.weekly {
+  display: grid;
+  justify-items: end;
+  padding: 8px 16px;
+  border-radius: var(--shape-l);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+.weekly__value {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.weekly__label {
+  font-size: 0.75rem;
+}
+.day-rows {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.day-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-height: 72px;
+  padding: 8px 16px;
+  border-radius: var(--shape-m);
+  background: var(--md-sys-color-surface-container);
+  animation: slide-in var(--spring-default-dur) var(--spring-fast) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+  transition: background var(--effects-dur) var(--effects), border-radius var(--spring-fast-dur) var(--spring-fast);
+}
+.day-row[data-enabled] {
+  background: var(--md-sys-color-surface-container-high);
+}
+.day-row[data-invalid] {
+  outline: 2px solid var(--md-sys-color-error);
+}
+.day-row__name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 160px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.day-row__times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  animation: pop var(--spring-fast-dur) var(--spring-fast) both;
+}
+.day-row__times md-outlined-select {
+  width: 112px;
+  --md-outlined-select-text-field-container-shape: var(--shape-s);
+}
+.dash {
+  color: var(--md-sys-color-on-surface-variant);
+}
+.day-row__count {
+  margin-left: 8px;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+}
+.day-row__off {
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.hint {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+  --md-icon-size: 18px;
+}
+
+/* Плашка сохранения выезжает снизу */
+.savebar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 24px;
+  border-radius: var(--shape-full);
+  background: var(--md-sys-color-inverse-surface);
+  color: var(--md-sys-color-inverse-on-surface);
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--md-sys-color-shadow) 24%, transparent);
+  translate: -50% 160%;
+  scale: 0.9;
+  transition: translate var(--spring-default-dur) var(--spring-fast), scale var(--spring-default-dur) var(--spring-fast);
+  --md-text-button-label-text-color: var(--md-sys-color-inverse-primary);
+  --md-filled-button-container-height: 44px;
+}
+.savebar[data-visible] {
+  translate: -50% 0;
+  scale: 1;
+}
+.savebar span {
+  margin-right: 8px;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+.snackbar {
+  /* Только сообщает — клики проходят сквозь, к плашке сохранения под ним */
+  pointer-events: none;
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-radius: var(--shape-l);
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-weight: 600;
+  translate: -50% 0;
+  animation: snack 2600ms var(--effects) both;
+}
+@keyframes snack {
+  0% {
+    opacity: 0;
+    translate: -50% 120%;
+    scale: 0.8;
+  }
+  12%,
+  85% {
+    opacity: 1;
+    translate: -50% 0;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: -50% 40%;
+  }
+}
+
+@media (max-width: 839px) {
+  .schedule {
+    grid-template-columns: 1fr;
+  }
+  .stats {
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .stat {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+  .stat__icon {
+    grid-row: auto;
+    width: 36px;
+    height: 36px;
+    margin-bottom: 8px;
+  }
+  .booking {
+    grid-template-columns: 64px 1fr auto;
+    align-items: start;
+    gap: 12px;
+    padding: 14px 8px 14px 16px;
+  }
+  .booking__actions {
+    margin: -4px 0;
+  }
+  /* Подтверждение отмены — две кнопки, им нужна целая строка */
+  .booking__actions:has(.confirm) {
+    grid-column: 1 / -1;
+    justify-self: end;
+    margin: 0;
+  }
+
+  .booking__start {
+    font-size: 1.25rem;
+  }
+  .savebar {
+    left: 16px;
+    right: 16px;
+    translate: 0 160%;
+  }
+  .savebar[data-visible] {
+    translate: 0 0;
+  }
+  .savebar span {
+    white-space: normal;
+  }
+}
+
+/* Плашка с ошибкой сохранения */
+.savebar[data-error] {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+  --md-text-button-label-text-color: var(--md-sys-color-on-error-container);
+  /* transform, а не translate: translate уже центрирует плашку (-50%), и тряска сбивала бы её */
+  animation: nudge 450ms var(--effects);
+}
+@keyframes nudge {
+  20%,
+  60% {
+    transform: translateX(-10px);
+  }
+  40%,
+  80% {
+    transform: translateX(10px);
+  }
+}
+
+
+/* Узкие телефоны: шапка админки (логотип + бейдж + тема + выход) должна влезть в 360px */
+@media (max-width: 400px) {
+  .topbar--admin {
+    gap: 4px;
+  }
+  .topbar--admin .topbar__actions {
+    gap: 0;
+  }
+  .brand__suffix {
+    padding: 2px 7px;
+    font-size: 0.625rem;
+  }
+  .topbar--admin .brand {
+    gap: 8px;
+    font-size: 1rem;
+    font-variation-settings: 'wdth' 100;
+  }
+  .topbar--admin .brand__mark {
+    width: 36px;
+    height: 36px;
+  }
+}

@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+backend/.venv/
+backend/.env
+backend/*.db
+backend/*.db-*
+.pytest_cache/
+
+# Node
+frontend/node_modules/
+frontend/dist/
+
+.idea/
+.claude/settings.local.json
