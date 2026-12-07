@@ -377,15 +377,7 @@ md-icon {
   border-radius: var(--shape-xs);
   scale: 1.05;
 }
-/* Пульсирующее кольцо у текущего шага */
-.stepper li[data-state='active'] .stepper__num::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 2px solid var(--md-sys-color-primary);
-  animation: pulse-ring 1.8s var(--effects) infinite;
-}
+/* Кольцо-вспышка (при выборе времени) */
 @keyframes pulse-ring {
   from {
     opacity: 0.8;
