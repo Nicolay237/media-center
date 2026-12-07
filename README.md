@@ -1,6 +1,14 @@
 # Медиа-центр — онлайн-запись
 
-Клиент выбирает в календаре свободный день и время, оставляет имя и телефон, и запись сохраняется.
+Заказчик выбирает в календаре свободные дату и время съёмок и заполняет заявку в медиастудию
+по бланку: ФИО, подразделение, должность, телефон; задание, описание, цель (польза для вуза),
+планируемый хронометраж и желаемую дату сдачи. Дата подачи ставится автоматически.
+
+В админке у каждой записи есть раскрывающаяся заявка: лаборатория по итогам заполняет итоговый
+хронометраж, рабочее время и фактическую дату сдачи, а кнопка «Печать заявки» выводит бланк
+с этими данными и строками для подписей заявителя и работника лаборатории.
+
+Новые поля добавляются в существующую базу автоматически при запуске (старые записи сохраняются).
 
 - **backend/** — FastAPI + SQLAlchemy + SQLite
 - **frontend/** — React + Vite + `@material/web` (M3) с палитрой и анимациями в стиле M3 Expressive
@@ -100,9 +108,9 @@ zapis.example.ru {
 
 - `GET /api/config` — параметры расписания и доступный диапазон дат
 - `GET /api/availability?from=YYYY-MM-DD&to=YYYY-MM-DD` — слоты по дням (не больше 62 дней)
-- `POST /api/bookings` — `{start, name, phone, email?, comment?}` → `201`; если слот уже занят → `409`
+- `POST /api/bookings` — заявка `{start, name, department, position, phone, email?, task, description, goal, planned_duration?, desired_delivery?}` → `201`; если слот уже занят → `409`
 - `POST /api/admin/login` — `{password}` → токен; остальные `/api/admin/*` требуют `Authorization: Bearer <токен>`
-- `GET /api/admin/bookings?from&to`, `PATCH /api/admin/bookings/{id}` — `{status}`
+- `GET /api/admin/bookings?from&to`, `PATCH /api/admin/bookings/{id}` — `{status?, final_duration?, work_time?, actual_delivery?}`
 - `GET` / `PUT /api/admin/schedule`
 
 Одно время может занять только одна запись: занятость проверяется по пересечению интервалов

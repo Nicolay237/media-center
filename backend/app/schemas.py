@@ -34,14 +34,28 @@ CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 PHONE_RE = re.compile(r"^\+?[0-9\s\-()]{7,20}$", re.ASCII)
 
 
+TEXT_FIELDS = ("name", "department", "position", "phone", "task", "description", "goal", "planned_duration")
+
+
 class BookingCreate(BaseModel):
+    """Заявка в медиастудию. Дата и время съёмок — выбранный слот (start)."""
+
     start: AwareDatetime
+    # Сведения о заказчике
     name: str = Field(min_length=1, max_length=100)
+    department: str = Field(min_length=1, max_length=200)
+    position: str = Field(min_length=1, max_length=150)
     phone: str = Field(max_length=20)
     email: EmailStr | None = None
-    comment: str | None = Field(default=None, max_length=500)
+    # Заявка
+    task: str = Field(min_length=1, max_length=200)
+    description: str = Field(min_length=1, max_length=3000)
+    goal: str = Field(min_length=1, max_length=2000)
+    planned_duration: str | None = Field(default=None, max_length=100)
+    # Время центра, без часового пояса: «2026-12-20T15:00»
+    desired_delivery: datetime | None = None
 
-    @field_validator("name", "phone", "comment", mode="before")
+    @field_validator(*TEXT_FIELDS, mode="before")
     @classmethod
     def strip(cls, v):
         return v.strip() if isinstance(v, str) else v
@@ -54,12 +68,31 @@ class BookingCreate(BaseModel):
             raise ValueError("Некорректная дата")
         return v
 
-    @field_validator("name", "comment")
+    @field_validator("name", "department", "position", "task", "planned_duration")
     @classmethod
     def no_control_chars(cls, v):
         if v is not None and CONTROL_CHARS.search(v):
             raise ValueError("Недопустимые символы")
         return v
+
+    @field_validator("description", "goal")
+    @classmethod
+    def no_control_chars_multiline(cls, v):
+        # В многострочных полях переносы строк и табы допустимы (CONTROL_CHARS их не включает)
+        if v is not None and CONTROL_CHARS.search(v):
+            raise ValueError("Недопустимые символы")
+        return v
+
+    @field_validator("desired_delivery")
+    @classmethod
+    def naive_local(cls, v: datetime | None):
+        if v is None:
+            return v
+        if v.tzinfo is not None:
+            raise ValueError("Укажите время без часового пояса")
+        if not 2000 <= v.year <= 2100:
+            raise ValueError("Некорректная дата")
+        return v.replace(second=0, microsecond=0)
 
     @field_validator("phone")
     @classmethod
@@ -69,7 +102,7 @@ class BookingCreate(BaseModel):
             raise ValueError("Некорректный номер телефона")
         return v
 
-    @field_validator("email", "comment", mode="before")
+    @field_validator("email", "planned_duration", "desired_delivery", mode="before")
     @classmethod
     def empty_to_none(cls, v):
         return None if isinstance(v, str) and not v.strip() else v
@@ -98,8 +131,18 @@ class LoginOut(BaseModel):
 
 
 class AdminBookingOut(BookingOut):
+    department: str | None
+    position: str | None
     phone: str
     email: str | None
+    task: str | None
+    description: str | None
+    goal: str | None
+    planned_duration: str | None
+    desired_delivery: datetime | None
+    final_duration: str | None
+    work_time: str | None
+    actual_delivery: datetime | None
     comment: str | None
     created_at: datetime
 
@@ -110,5 +153,30 @@ class AdminBookingOut(BookingOut):
         return v.replace(tzinfo=UTC) if v.tzinfo is None else v
 
 
-class BookingStatusIn(BaseModel):
-    status: Literal["pending", "confirmed", "cancelled"]
+class BookingPatch(BaseModel):
+    """Изменение записи из админки: статус и поля, которые лаборатория заполняет по итогам.
+    Передаются только меняющиеся поля; пустая строка очищает поле."""
+
+    status: Literal["pending", "confirmed", "cancelled"] | None = None
+    final_duration: str | None = Field(default=None, max_length=100)
+    work_time: str | None = Field(default=None, max_length=100)
+    actual_delivery: datetime | None = None
+
+    @field_validator("final_duration", "work_time", "actual_delivery", mode="before")
+    @classmethod
+    def empty_to_none(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+    @field_validator("actual_delivery")
+    @classmethod
+    def naive_local(cls, v: datetime | None):
+        if v is not None and v.tzinfo is not None:
+            raise ValueError("Укажите время без часового пояса")
+        return v.replace(second=0, microsecond=0) if v else v
+
+
+# Прежнее имя — для совместимости
+BookingStatusIn = BookingPatch

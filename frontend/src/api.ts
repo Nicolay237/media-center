@@ -18,12 +18,20 @@ export interface Day {
   free_count: number
 }
 
+/** Заявка в медиастудию; start — дата и время съёмок (выбранное окно) */
 export interface BookingRequest {
   start: string
   name: string
+  department: string
+  position: string
   phone: string
   email?: string
-  comment?: string
+  task: string
+  description: string
+  goal: string
+  planned_duration?: string
+  /** Время центра без пояса: «YYYY-MM-DDTHH:MM» */
+  desired_delivery?: string
 }
 
 export interface Booking {
@@ -63,7 +71,18 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       if (typeof body.detail === 'string') message = body.detail
       else if (Array.isArray(body.detail)) {
         // Называем поля, которые не понравились серверу
-        const NAMES: Record<string, string> = { name: 'имя', phone: 'телефон', email: 'почту', comment: 'комментарий' }
+        const NAMES: Record<string, string> = {
+          name: 'ФИО',
+          department: 'подразделение',
+          position: 'должность',
+          phone: 'телефон',
+          email: 'почту',
+          task: 'задание',
+          description: 'описание задания',
+          goal: 'цель',
+          planned_duration: 'хронометраж',
+          desired_delivery: 'дату сдачи',
+        }
         const fields = [
           ...new Set(
             body.detail
@@ -98,11 +117,25 @@ export const api = {
 // ---------- Админка ----------
 
 export interface AdminBooking extends Booking {
+  department: string | null
+  position: string | null
   phone: string
   email: string | null
+  task: string | null
+  description: string | null
+  goal: string | null
+  planned_duration: string | null
+  desired_delivery: string | null
+  /** Заполняет лаборатория по итогам */
+  final_duration: string | null
+  work_time: string | null
+  actual_delivery: string | null
+  /** Комментарий из старой версии формы */
   comment: string | null
   created_at: string
 }
+
+export type LabFields = Partial<Pick<AdminBooking, 'final_duration' | 'work_time' | 'actual_delivery'>>
 
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled'
 
@@ -156,6 +189,9 @@ export const adminApi = {
   },
   setStatus: (id: number, status: BookingStatus) =>
     authed<AdminBooking>(`/api/admin/bookings/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  /** Итоги работы: пустая строка очищает поле */
+  saveLab: (id: number, fields: LabFields) =>
+    authed<AdminBooking>(`/api/admin/bookings/${id}`, { method: 'PATCH', body: JSON.stringify(fields) }),
   schedule: () => authed<Schedule>('/api/admin/schedule'),
   saveSchedule: (s: Schedule) => authed<Schedule>('/api/admin/schedule', { method: 'PUT', body: JSON.stringify(s) }),
 }

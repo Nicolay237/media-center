@@ -19,6 +19,10 @@ const MONTHS = [
   'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
 ]
 export const monthName = (m: number) => MONTHS[m]
+const MONTHS_GEN = [
+  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+]
 
 export function formatLongDate(s: string) {
   const { y, m, d } = parseYmd(s)
@@ -52,6 +56,19 @@ export function addDays(s: string, n: number) {
 /** Календарная дата (YYYY-MM-DD) момента iso в часовом поясе центра */
 export function dateIn(iso: string, timeZone: string) {
   return new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date(iso))
+}
+
+/** Момент времени в часовом поясе центра в формате datetime-local: «YYYY-MM-DDTHH:MM» */
+export function localInput(iso: string, timeZone: string) {
+  return `${dateIn(iso, timeZone)}T${formatTime(iso, timeZone)}`
+}
+
+/** «2026-12-20T15:30[:00]» (время центра, без пояса) → «20 декабря 2026, 15:30» */
+export function formatLocal(value: string | null | undefined) {
+  if (!value) return ''
+  const [d, t = ''] = value.split('T')
+  const { y, m, d: day } = parseYmd(d)
+  return `${day} ${MONTHS_GEN[m]} ${y}${t ? `, ${t.slice(0, 5)}` : ''}`
 }
 
 export function plural(n: number, one: string, few: string, many: string) {

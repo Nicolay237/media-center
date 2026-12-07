@@ -2,7 +2,7 @@ from collections.abc import Iterator
 
 from threading import Lock
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import settings
@@ -34,3 +34,22 @@ class Base(DeclarativeBase):
 def get_db() -> Iterator[Session]:
     with SessionLocal() as session:
         yield session
+
+
+def add_missing_columns() -> None:
+    """Простейшая миграция: добавляет в существующие таблицы новые nullable-колонки.
+
+    create_all создаёт только отсутствующие таблицы, а у уже работающей базы
+    новых полей модели не будет. Для сложных изменений (переименования, типы)
+    понадобится Alembic.
+    """
+    insp = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            if not insp.has_table(table.name):
+                continue
+            existing = {c["name"] for c in insp.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in existing and col.nullable:
+                    ddl = col.type.compile(dialect=engine.dialect)
+                    conn.execute(text(f'ALTER TABLE "{table.name}" ADD COLUMN "{col.name}" {ddl}'))

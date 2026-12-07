@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from .admin import router as admin_router
 from .config import settings
 from .auth import booking_limiter
-from .db import Base, engine, get_db, write_lock
+from .db import Base, add_missing_columns, engine, get_db, write_lock
 from .models import Booking, BookingStatus
 from .schedule import get_schedule
 from .schemas import AvailabilityOut, BookingCreate, BookingOut, ConfigOut, DayOut, SlotOut
@@ -24,6 +24,7 @@ MAX_RANGE_DAYS = 62
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
+    add_missing_columns()
     yield
 
 
@@ -166,6 +167,12 @@ def create_booking(payload: BookingCreate, db: DB, request: Request):
             429, "Слишком много записей подряд. Попробуйте позже или позвоните нам.", headers={"Retry-After": str(wait)}
         )
 
+    if payload.desired_delivery and payload.desired_delivery <= start:
+        raise HTTPException(
+            422,
+            [{"loc": ["body", "desired_delivery"], "msg": "Сдача должна быть позже съёмки", "type": "value_error"}],
+        )
+
     end = start + timedelta(minutes=sch.slot_minutes)
     taken = HTTPException(409, "Это время только что заняли — выберите другое")
     key = phone_key(payload.phone)
@@ -188,10 +195,7 @@ def create_booking(payload: BookingCreate, db: DB, request: Request):
         booking = Booking(
             start_at=start,
             end_at=end,
-            name=payload.name,
-            phone=payload.phone,
-            email=payload.email,
-            comment=payload.comment,
+            **payload.model_dump(exclude={"start"}),
             status=BookingStatus.CONFIRMED,
         )
         db.add(booking)

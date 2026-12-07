@@ -13,6 +13,16 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 
+# Обязательные поля заявки в медиастудию (кроме времени, имени и телефона)
+FORM = {
+    "department": "Кафедра журналистики",
+    "position": "Доцент",
+    "task": "Видеоролик ко дню открытых дверей",
+    "description": "Интервью с деканом, 2 камеры",
+    "goal": "Привлечение абитуриентов",
+}
+
+
 @pytest.fixture(scope="module")
 def client():
     with TestClient(app) as c:
@@ -38,7 +48,7 @@ def first_free_slot(client) -> str:
 
 
 def book(client, start, name="Иван"):
-    return client.post("/api/bookings", json={"start": start, "name": name, "phone": "+7 999 123-45-67"})
+    return client.post("/api/bookings", json={**FORM, "start": start, "name": name, "phone": "+7 999 123-45-67"})
 
 
 def test_config(client):
@@ -67,9 +77,9 @@ def test_rejects_off_grid_time(client):
 
 def test_rejects_bad_phone_and_naive_datetime(client):
     start = first_free_slot(client)
-    assert client.post("/api/bookings", json={"start": start, "name": "A", "phone": "abc"}).status_code == 422
+    assert client.post("/api/bookings", json={**FORM, "start": start, "name": "A", "phone": "abc"}).status_code == 422
     assert (
-        client.post("/api/bookings", json={"start": start[:19], "name": "A", "phone": "+79991234567"}).status_code
+        client.post("/api/bookings", json={**FORM, "start": start[:19], "name": "A", "phone": "+79991234567"}).status_code
         == 422
     )
 
@@ -138,7 +148,7 @@ def test_login_rate_limit(client):
 
 def test_extreme_dates_are_422_not_500(client, admin):
     for start in ["0001-01-01T00:00:00+14:00", "9999-12-31T23:59:59-12:00"]:
-        r = client.post("/api/bookings", json={"start": start, "name": "A", "phone": "+79991234567"})
+        r = client.post("/api/bookings", json={**FORM, "start": start, "name": "A", "phone": "+79991234567"})
         assert r.status_code == 422
     assert client.get("/api/admin/bookings", params={"to": "9999-12-31"}, headers=admin).status_code == 422
 
@@ -153,9 +163,9 @@ def test_malformed_tokens_are_401(client):
 def test_phone_validation(client):
     start = first_free_slot(client)
     for phone in ["-------", "()()()()()()()", "٠٩٩٩١٢٣٤٥٦٧", "+7 999"]:
-        r = client.post("/api/bookings", json={"start": start, "name": "A", "phone": phone})
+        r = client.post("/api/bookings", json={**FORM, "start": start, "name": "A", "phone": phone})
         assert r.status_code == 422, phone
-    r = client.post("/api/bookings", json={"start": start, "name": "a\x00b", "phone": "+79991234567"})
+    r = client.post("/api/bookings", json={**FORM, "start": start, "name": "a\x00b", "phone": "+79991234567"})
     assert r.status_code == 422
 
 
@@ -164,7 +174,7 @@ def test_per_phone_cap(client, admin, monkeypatch):
 
     monkeypatch.setattr(settings, "booking_max_per_phone", 2)
     free = [s["start"] for s in all_slots(client) if s["available"]]
-    body = lambda s, p: {"start": s, "name": "Cap", "phone": p}
+    body = lambda s, p: {**FORM, "start": s, "name": "Cap", "phone": p}
     ids = [client.post("/api/bookings", json=body(s, "8 (900) 555-00-11")).json()["id"] for s in free[:2]]
     r = client.post("/api/bookings", json=body(free[2], "+7 900 555 00 11"))
     assert r.status_code == 429 and "свяжитесь" in r.json()["detail"]
@@ -181,7 +191,7 @@ def test_booking_rate_limit(client, admin, monkeypatch):
     free = [s["start"] for s in all_slots(client) if s["available"]]
     ids = []
     for i, s in enumerate(free[:3]):
-        r = client.post("/api/bookings", json={"start": s, "name": "Rl", "phone": f"+7900000000{i}"})
+        r = client.post("/api/bookings", json={**FORM, "start": s, "name": "Rl", "phone": f"+7900000000{i}"})
         if i < 2:
             assert r.status_code == 201
             ids.append(r.json()["id"])
@@ -208,3 +218,82 @@ def test_health_headers_and_spa(client):
     assert client.get("/api/unknown").status_code == 404
     big = client.post("/api/bookings", content=b"x" * 70_000, headers={"content-type": "application/json"})
     assert big.status_code == 413
+
+
+def test_application_fields_and_lab_patch(client, admin):
+    start = first_free_slot(client)
+    day = start[:10]
+    body = {
+        **FORM,
+        "start": start,
+        "name": "Иванов Иван Иванович",
+        "phone": "+7 999 000-11-22",
+        "planned_duration": "3 минуты",
+        "desired_delivery": f"{day}T08:00",  # раньше съёмки
+    }
+    r = client.post("/api/bookings", json=body)
+    assert r.status_code == 422 and isinstance(r.json()["detail"], list)
+
+    # Обязательные поля бланка
+    for f in ("department", "position", "task", "description", "goal"):
+        bad = {**body, f: "  ", "desired_delivery": None}
+        assert client.post("/api/bookings", json=bad).status_code == 422, f
+
+    body["desired_delivery"] = "2099-01-10T15:30"
+    r = client.post("/api/bookings", json=body)
+    assert r.status_code == 201
+    bid = r.json()["id"]
+
+    rows = client.get("/api/admin/bookings", headers=admin).json()
+    mine = next(b for b in rows if b["id"] == bid)
+    assert mine["department"] == FORM["department"]
+    assert mine["planned_duration"] == "3 минуты"
+    assert mine["desired_delivery"].startswith("2099-01-10T15:30")
+    assert mine["final_duration"] is None
+
+    # Лаборатория заполняет итоги — статус не меняется
+    r = client.patch(
+        f"/api/admin/bookings/{bid}",
+        json={"final_duration": "3:20", "work_time": "6 часов", "actual_delivery": "2099-01-09T12:00"},
+        headers=admin,
+    )
+    assert r.status_code == 200
+    out = r.json()
+    assert out["final_duration"] == "3:20" and out["work_time"] == "6 часов"
+    assert out["actual_delivery"].startswith("2099-01-09T12:00") and out["status"] == "confirmed"
+
+    # Пустая строка очищает поле
+    r = client.patch(f"/api/admin/bookings/{bid}", json={"work_time": ""}, headers=admin)
+    assert r.json()["work_time"] is None and r.json()["final_duration"] == "3:20"
+    client.patch(f"/api/admin/bookings/{bid}", json={"status": "cancelled"}, headers=admin)
+
+
+def test_migration_adds_columns(tmp_path):
+    """Старая база без новых колонок дополняется при запуске."""
+    import sqlite3
+
+    from sqlalchemy import create_engine, inspect
+
+    import app.db as db
+
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.execute(
+        "CREATE TABLE bookings (id INTEGER PRIMARY KEY, start_at DATETIME, end_at DATETIME, name VARCHAR(100),"
+        " phone VARCHAR(30), email VARCHAR(254), comment TEXT, status VARCHAR(20), created_at DATETIME)"
+    )
+    con.execute("INSERT INTO bookings VALUES (1, '2026-01-01 10:00:00', '2026-01-01 10:30:00', 'Old', '+7900', NULL, NULL, 'confirmed', NULL)")
+    con.commit()
+    con.close()
+
+    old_engine = db.engine
+    db.engine = create_engine(f"sqlite:///{path}")
+    try:
+        db.add_missing_columns()
+        cols = {c["name"] for c in inspect(db.engine).get_columns("bookings")}
+        assert {"department", "task", "desired_delivery", "actual_delivery", "work_time"} <= cols
+        with db.engine.connect() as c:
+            assert c.exec_driver_sql("select name from bookings").scalar() == "Old"
+    finally:
+        db.engine.dispose()
+        db.engine = old_engine

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { adminApi, api, type AdminBooking, type BookingStatus } from '../api'
+import { ApplicationDetails } from './ApplicationDetails'
 import { addDays, dateIn, formatLongDate, formatTime, plural } from '../dates'
 import { useCountUp } from '../hooks'
 import { Switch } from '../components/Switch'
@@ -166,7 +167,15 @@ export function BookingsView({ onError }: { onError: (e: unknown) => void }) {
               </h2>
               <ul className="booking-list">
                 {list.map((b, i) => (
-                  <BookingRow key={b.id} b={b} tz={tz!} index={i} onStatus={setStatus} />
+                  <BookingRow
+                    key={b.id}
+                    b={b}
+                    tz={tz!}
+                    index={i}
+                    onStatus={setStatus}
+                    onSaved={(u) => setItems((list) => list?.map((x) => (x.id === u.id ? u : x)) ?? null)}
+                    onError={onError}
+                  />
                 ))}
               </ul>
             </section>
@@ -204,15 +213,22 @@ function BookingRow({
   tz,
   index,
   onStatus,
+  onSaved,
+  onError,
 }: {
   b: AdminBooking
   tz: string
   index: number
   onStatus: (b: AdminBooking, s: BookingStatus) => Promise<void>
+  onSaved: (b: AdminBooking) => void
+  onError: (e: unknown) => void
 }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [open, setOpen] = useState(false)
   const cancelled = b.status === 'cancelled'
+  const delivered = Boolean(b.actual_delivery)
+  const who = [b.position, b.department].filter(Boolean).join(' · ')
 
   async function change(s: BookingStatus) {
     setBusy(true)
@@ -222,7 +238,7 @@ function BookingRow({
   }
 
   return (
-    <li className="booking" data-status={b.status} style={{ '--i': index } as CSSProperties}>
+    <li className="booking" data-status={b.status} data-open={open || undefined} style={{ '--i': index } as CSSProperties}>
       <div className="booking__time">
         <span className="booking__start">{formatTime(b.start, tz)}</span>
         <span className="booking__end">до {formatTime(b.end, tz)}</span>
@@ -233,7 +249,19 @@ function BookingRow({
           <span className="status" data-status={b.status}>
             {STATUS_LABEL[b.status] ?? b.status}
           </span>
+          {delivered && !cancelled && (
+            <span className="status" data-status="delivered">
+              Сдано
+            </span>
+          )}
         </div>
+        {who && <div className="booking__who">{who}</div>}
+        {b.task && (
+          <div className="booking__task">
+            <md-icon aria-hidden>movie</md-icon>
+            {b.task}
+          </div>
+        )}
         <div className="booking__contacts">
           <a href={`tel:${b.phone.replace(/[^\d+]/g, '')}`}>
             <md-icon aria-hidden>call</md-icon>
@@ -247,6 +275,10 @@ function BookingRow({
           )}
         </div>
         {b.comment && <p className="booking__comment">{b.comment}</p>}
+        <md-text-button className="booking__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <md-icon aria-hidden slot="icon">{open ? 'expand_less' : 'expand_more'}</md-icon>
+          {open ? 'Свернуть' : 'Заявка и итоги'}
+        </md-text-button>
       </div>
       <div className="booking__actions">
         {cancelled ? (
@@ -267,6 +299,7 @@ function BookingRow({
           </md-icon-button>
         )}
       </div>
+      {open && <ApplicationDetails b={b} tz={tz} onSaved={onSaved} onError={onError} />}
     </li>
   )
 }

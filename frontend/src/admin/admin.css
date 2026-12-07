@@ -680,3 +680,168 @@
     height: 36px;
   }
 }
+
+/* ---------- Заявка в медиастудию: карточка, итоги, печать ---------- */
+.booking__who {
+  margin-top: 2px;
+  font-size: 0.875rem;
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+.booking__task {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 6px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  --md-icon-size: 18px;
+}
+.booking__task md-icon {
+  flex: none;
+  margin-top: 1px;
+  color: var(--md-sys-color-primary);
+}
+.booking__toggle {
+  margin: 4px 0 -8px -12px;
+}
+.status[data-status='delivered'] {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+.application {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 16px;
+  padding-top: 4px;
+  animation: rise var(--spring-fast-dur) var(--spring-fast) both;
+}
+.application__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.application__row {
+  min-width: 0;
+  padding: 12px 14px;
+  border-radius: var(--shape-s);
+  background: var(--md-sys-color-surface-container-high);
+}
+.application__row dt {
+  margin-bottom: 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--md-sys-color-on-surface-variant);
+}
+.application__row dd {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.muted {
+  color: var(--md-sys-color-outline);
+}
+
+.lab {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--shape-m);
+  border: 1px dashed var(--md-sys-color-outline-variant);
+}
+.lab__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.9375rem;
+  --md-icon-size: 20px;
+}
+.lab__title md-icon {
+  color: var(--md-sys-color-primary);
+}
+.lab__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+.lab__fields md-outlined-text-field {
+  width: 100%;
+}
+.lab__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.lab__message {
+  margin-right: auto;
+  font-size: 0.875rem;
+  color: var(--md-sys-color-error);
+}
+.lab__message[data-ok] {
+  color: var(--md-sys-color-primary);
+}
+
+/* Печатный бланк: на экране не виден, при печати — только он */
+.print-sheet {
+  display: none;
+}
+@media print {
+  body > *:not(.print-sheet) {
+    display: none !important;
+  }
+  html,
+  body {
+    background: #fff !important;
+  }
+  .print-sheet {
+    display: block;
+    color: #000;
+    font: 12pt/1.5 'Times New Roman', serif;
+  }
+  .print-sheet h1 {
+    margin: 0 0 6pt;
+    font-size: 16pt;
+    text-align: center;
+  }
+  .print-sheet h2 {
+    margin: 18pt 0 8pt;
+    font-size: 14pt;
+    text-align: center;
+  }
+  .print-sheet p {
+    margin: 6pt 0;
+  }
+  .print-sheet u {
+    text-decoration: none;
+    border-bottom: 1px solid #000;
+    padding: 0 4pt;
+  }
+  .print-sheet table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .print-sheet th,
+  .print-sheet td {
+    border: 1px solid #000;
+    padding: 6pt 8pt;
+    vertical-align: top;
+    text-align: left;
+    white-space: pre-wrap;
+  }
+  .print-sheet th {
+    width: 38%;
+    font-weight: normal;
+  }
+  .print-sheet__sign {
+    margin-top: 16pt !important;
+  }
+  @page {
+    margin: 20mm;
+  }
+}

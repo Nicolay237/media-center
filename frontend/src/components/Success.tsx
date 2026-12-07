@@ -64,14 +64,15 @@ export function Success({ booking, summary, onDone }: Props) {
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
       </div>
-      <h2 className="success__title" ref={titleRef} tabIndex={-1}>Вы записаны!</h2>
+      <h2 className="success__title" ref={titleRef} tabIndex={-1}>Заявка отправлена!</h2>
       <p className="success__when">{summary}</p>
       <p className="success__text">
-        {booking.name}, ждём вас. Номер записи — <b>#{booking.id}</b>.
+        {booking.name}, время съёмок за вами. Номер заявки — <b>№{booking.id}</b>.
+        Сотрудник медиастудии свяжется с вами, если понадобятся детали.
       </p>
       <md-filled-tonal-button onClick={onDone}>
         <md-icon aria-hidden slot="icon">add</md-icon>
-        Записаться ещё
+        Новая заявка
       </md-filled-tonal-button>
     </section>
   )

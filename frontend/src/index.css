@@ -777,6 +777,14 @@ md-icon {
 .form md-outlined-text-field {
   width: 100%;
 }
+.form__section {
+  margin: 8px 0 -4px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--md-sys-color-primary);
+}
 /* Поля формы появляются лесенкой */
 .form > * {
   animation: slot-in var(--spring-default-dur) var(--spring-fast) both;

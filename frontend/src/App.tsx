@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { api, ApiError, type Booking, type Config, type Day } from './api'
+import { api, ApiError, type Booking, type BookingRequest, type Config, type Day } from './api'
 import { Backdrop, Brand, ThemeToggle } from './components/Backdrop'
-import { daysInMonth, formatLongDate, formatTime, parseYmd, ymd } from './dates'
+import { daysInMonth, formatLongDate, formatTime, localInput, parseYmd, ymd } from './dates'
 import { Calendar } from './components/Calendar'
 import { SlotList } from './components/SlotList'
 import { BookingForm, EMPTY_CONTACT, type Contact } from './components/BookingForm'
@@ -12,7 +12,7 @@ type Step = 'pick' | 'form' | 'done'
 const STEPS: { id: Step | 'time'; label: string }[] = [
   { id: 'pick', label: 'Дата' },
   { id: 'time', label: 'Время' },
-  { id: 'form', label: 'Контакты' },
+  { id: 'form', label: 'Заявка' },
 ]
 
 const monthIndex = (y: number, m: number) => y * 12 + m
@@ -123,7 +123,7 @@ export default function App() {
     setStep('form')
   }
 
-  async function submit(data: { name: string; phone: string; email?: string; comment?: string }) {
+  async function submit(data: Omit<BookingRequest, 'start'>) {
     // Повторный Enter во время отправки иначе получил бы 409 и сбросил экран успеха
     if (!slot || sending.current) return
     sending.current = true
@@ -249,6 +249,7 @@ export default function App() {
               values={contact}
               onChange={setContact}
               summary={summary}
+              shootLocal={localInput(slot, tz)}
               submitting={submitting}
               error={submitError}
               onBack={() => setStep('pick')}

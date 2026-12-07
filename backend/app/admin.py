@@ -21,16 +21,11 @@ DB = Annotated[Session, Depends(get_db)]
 
 
 def to_out(b: Booking) -> AdminBookingOut:
+    fields = {k: getattr(b, k) for k in AdminBookingOut.model_fields if hasattr(b, k)}
     return AdminBookingOut(
-        id=b.id,
+        **fields,
         start=b.start_at.replace(tzinfo=settings.tz),
         end=b.end_at.replace(tzinfo=settings.tz),
-        name=b.name,
-        phone=b.phone,
-        email=b.email,
-        comment=b.comment,
-        status=b.status,
-        created_at=b.created_at,
     )
 
 
@@ -86,7 +81,8 @@ def set_status(booking_id: int, body: BookingStatusIn, db: DB):
 
 
 def _apply_status(db: Session, b: Booking, body: BookingStatusIn, conflict: HTTPException) -> AdminBookingOut:
-    if b.status == BookingStatus.CANCELLED and body.status != BookingStatus.CANCELLED:
+    restoring = body.status is not None and body.status != BookingStatus.CANCELLED
+    if b.status == BookingStatus.CANCELLED and restoring:
         clash = db.scalar(
             select(Booking.id).where(
                 Booking.id != b.id,
@@ -97,7 +93,12 @@ def _apply_status(db: Session, b: Booking, body: BookingStatusIn, conflict: HTTP
         )
         if clash:
             raise conflict
-    b.status = body.status
+    # Меняем только переданные поля (status, итоговый хронометраж, рабочее время, фактическая сдача)
+    for field in body.model_fields_set:
+        value = getattr(body, field)
+        if field == "status" and value is None:
+            continue
+        setattr(b, field, value)
     try:
         db.commit()
     except IntegrityError:
