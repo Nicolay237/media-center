@@ -6,11 +6,23 @@ import { Heading } from '@astryxdesign/core/Heading'
 import { HStack } from '@astryxdesign/core/HStack'
 import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
+import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { VStack } from '@astryxdesign/core/VStack'
-import { ArrowLeft, BriefcaseBusiness, Building2, Clapperboard, Mail, Phone, Send, Timer, User } from 'lucide-react'
+import {
+  ArrowLeft,
+  BriefcaseBusiness,
+  Building2,
+  Clapperboard,
+  Clock,
+  Mail,
+  Phone,
+  Send,
+  Timer,
+  User,
+} from 'lucide-react'
 import type { BookingRequest } from '../api'
 import { isoDateTime } from '../dates'
 
@@ -21,13 +33,18 @@ type Field = keyof Contact
 interface Props {
   values: Contact
   onChange: (v: Contact | ((v: Contact) => Contact)) => void
-  summary: string
+  dateLabel: string
+  timeLabel: string
+  /** Варианты длительности: value — число окон подряд */
+  durations: { value: string; label: string }[]
+  slots: number
+  onSlotsChange: (n: number) => void
   /** Начало съёмки во времени центра, «YYYY-MM-DDTHH:MM» — сдача не может быть раньше */
   shootLocal: string
   submitting: boolean
   error: string | null
   onBack: () => void
-  onSubmit: (data: Omit<BookingRequest, 'start'>) => void
+  onSubmit: (data: Omit<BookingRequest, 'start' | 'slots'>) => void
 }
 
 const PHONE_RE = /^\+?[0-9\s\-()]{7,20}$/
@@ -68,7 +85,11 @@ function validate(v: Contact, shootLocal: string) {
 export function BookingForm({
   values,
   onChange: setValues,
-  summary,
+  dateLabel,
+  timeLabel,
+  durations,
+  slots,
+  onSlotsChange,
   shootLocal,
   submitting,
   error,
@@ -87,7 +108,11 @@ export function BookingForm({
 
   const set = (f: Field) => (v: string) => setValues((prev) => ({ ...prev, [f]: v }))
   const status = (f: Field) => (errors[f] ? { type: 'error' as const, message: errors[f] } : undefined)
-  const text = (f: Field) => ({ value: values[f], onChange: set(f), status: status(f) })
+  const text = (f: Field) => ({
+    value: values[f],
+    onChange: set(f),
+    status: status(f),
+  })
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -115,8 +140,8 @@ export function BookingForm({
 
   return (
     <form className="form" onSubmit={submit} noValidate ref={formRef}>
-      <VStack gap={4}>
-        <HStack gap={2} vAlign="center">
+      <VStack gap={5}>
+        <HStack gap={2} vAlign="center" className="form__head">
           <IconButton
             label="Назад к выбору времени"
             variant="ghost"
@@ -127,37 +152,52 @@ export function BookingForm({
             <Text type="supporting" color="secondary">
               Дата и время съёмок
             </Text>
-            <Heading level={2}>{summary}</Heading>
+            <Heading level={2} className="form__when">
+              <span className="form__date">{dateLabel}</span>
+              <span className="form__time">{timeLabel}</span>
+            </Heading>
           </VStack>
+          <div className="form__duration">
+            <Selector
+              label="Длительность съёмки"
+              startIcon={Clock}
+              description={durations.length > 1 ? undefined : 'Следующее окно уже занято'}
+              options={durations}
+              value={String(slots)}
+              onChange={(v) => v && onSlotsChange(Number(v))}
+              isDisabled={durations.length < 2}
+            />
+          </div>
         </HStack>
 
         <Heading level={3}>Сведения о заказчике</Heading>
-        <TextInput label="ФИО" autoComplete="name" isRequired startIcon={User} {...text('name')} />
-        <TextInput
-          label="Подразделение"
-          autoComplete="organization"
-          isRequired
-          startIcon={Building2}
-          {...text('department')}
-        />
-        <TextInput
-          label="Должность"
-          autoComplete="organization-title"
-          isRequired
-          startIcon={BriefcaseBusiness}
-          {...text('position')}
-        />
-        <TextInput
-          label="Телефон"
-          type="tel"
-          autoComplete="tel"
-          placeholder="+7 999 123-45-67"
-          description="Для связи по заявке"
-          isRequired
-          startIcon={Phone}
-          {...text('phone')}
-        />
-        <TextInput label="Email" type="email" autoComplete="email" isOptional startIcon={Mail} {...text('email')} />
+        <div className="form__grid">
+          <TextInput label="ФИО" autoComplete="name" isRequired startIcon={User} {...text('name')} />
+          <TextInput
+            label="Подразделение"
+            autoComplete="organization"
+            isRequired
+            startIcon={Building2}
+            {...text('department')}
+          />
+          <TextInput
+            label="Должность"
+            autoComplete="organization-title"
+            isRequired
+            startIcon={BriefcaseBusiness}
+            {...text('position')}
+          />
+          <TextInput
+            label="Телефон"
+            type="tel"
+            autoComplete="tel"
+            placeholder="+7 999 123-45-67"
+            isRequired
+            startIcon={Phone}
+            {...text('phone')}
+          />
+          <TextInput label="Email" type="email" autoComplete="email" isOptional startIcon={Mail} {...text('email')} />
+        </div>
 
         <Heading level={3}>Заявка</Heading>
         <TextInput
@@ -167,44 +207,46 @@ export function BookingForm({
           startIcon={Clapperboard}
           {...text('task')}
         />
-        <TextArea label="Описание задания" rows={4} isRequired {...text('description')} />
-        <TextArea label="Цель (польза для вуза)" rows={3} isRequired {...text('goal')} />
-        <TextInput
-          label="Планируемый хронометраж"
-          placeholder="Например, 3 минуты"
-          isOptional
-          startIcon={Timer}
-          {...text('planned_duration')}
-        />
-        <DateTimeInput
-          label="Желаемая дата и время сдачи"
-          isOptional
-          hasClear
-          hourFormat="24h"
-          weekStartsOn="mon"
-          min={isoDateTime(shootLocal)}
-          placeholder="Дата"
-          timePlaceholder="Время"
-          value={isoDateTime(values.desired_delivery)}
-          onChange={(v) => set('desired_delivery')(v ?? '')}
-          status={status('desired_delivery')}
-        />
+        <div className="form__grid">
+          <TextArea label="Описание задания" rows={4} isRequired {...text('description')} />
+          <TextArea label="Цель (польза для вуза)" rows={3} isRequired {...text('goal')} />
+          <TextInput
+            label="Планируемый хронометраж"
+            placeholder="Например, 3 минуты"
+            isOptional
+            startIcon={Timer}
+            {...text('planned_duration')}
+          />
+          <DateTimeInput
+            label="Желаемая дата и время сдачи"
+            isOptional
+            hasClear
+            hourFormat="24h"
+            weekStartsOn="mon"
+            min={isoDateTime(shootLocal)}
+            placeholder="Дата"
+            timePlaceholder="Время"
+            value={isoDateTime(values.desired_delivery)}
+            onChange={(v) => set('desired_delivery')(v ?? '')}
+            status={status('desired_delivery')}
+          />
+        </div>
 
         {error && <Banner status="error" title={error} />}
 
-        <Text as="p" type="supporting" color="secondary">
-          Нажимая «Отправить заявку», вы соглашаетесь на обработку персональных данных для связи по заявке.
-        </Text>
-
-        <Button
-          type="submit"
-          variant="primary"
-          size="lg"
-          width="100%"
-          label={submitting ? 'Отправляем…' : 'Отправить заявку'}
-          icon={<Icon icon={Send} />}
-          isLoading={submitting}
-        />
+        <div className="form__footer">
+          <Text as="p" type="supporting" color="secondary">
+            Нажимая «Отправить заявку», вы соглашаетесь на обработку персональных данных для связи по заявке.
+          </Text>
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            label={submitting ? 'Отправляем…' : 'Отправить заявку'}
+            icon={<Icon icon={Send} />}
+            isLoading={submitting}
+          />
+        </div>
       </VStack>
     </form>
   )

@@ -5,10 +5,15 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
+# Сколько окон подряд можно занять одной заявкой
+MAX_BOOKING_SLOTS = 8
+
+
 class ConfigOut(BaseModel):
     timezone: str
     slot_minutes: int
     booking_horizon_days: int
+    max_booking_slots: int
     first_date: date
     last_date: date
 
@@ -41,6 +46,8 @@ class BookingCreate(BaseModel):
     """Заявка в медиастудию. Дата и время съёмок — выбранный слот (start)."""
 
     start: AwareDatetime
+    # Сколько окон подряд занять (длительность съёмки = slots × длина слота)
+    slots: int = Field(default=1, ge=1, le=MAX_BOOKING_SLOTS)
     # Сведения о заказчике
     name: str = Field(min_length=1, max_length=100)
     department: str = Field(min_length=1, max_length=200)

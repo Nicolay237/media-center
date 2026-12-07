@@ -15,7 +15,7 @@ from .auth import booking_limiter
 from .db import Base, add_missing_columns, engine, get_db, write_lock
 from .models import Booking, BookingStatus
 from .schedule import get_schedule
-from .schemas import AvailabilityOut, BookingCreate, BookingOut, ConfigOut, DayOut, SlotOut
+from .schemas import MAX_BOOKING_SLOTS, AvailabilityOut, BookingCreate, BookingOut, ConfigOut, DayOut, SlotOut
 from .slots import bookable_range, day_slots, is_bookable_start, now_local, overlaps
 
 MAX_RANGE_DAYS = 62
@@ -100,6 +100,7 @@ def get_config(db: DB):
         timezone=settings.timezone,
         slot_minutes=sch.slot_minutes,
         booking_horizon_days=sch.booking_horizon_days,
+        max_booking_slots=MAX_BOOKING_SLOTS,
         first_date=first,
         last_date=last,
     )
@@ -173,7 +174,11 @@ def create_booking(payload: BookingCreate, db: DB, request: Request):
             [{"loc": ["body", "desired_delivery"], "msg": "Сдача должна быть позже съёмки", "type": "value_error"}],
         )
 
-    end = start + timedelta(minutes=sch.slot_minutes)
+    step = timedelta(minutes=sch.slot_minutes)
+    end = start + step * payload.slots
+    # Все окна должны идти подряд в пределах рабочего дня
+    if payload.slots > 1 and end - step not in day_slots(sch, start.date()):
+        raise HTTPException(422, "Съёмка не помещается в рабочее время этого дня — выберите меньшую длительность")
     taken = HTTPException(409, "Это время только что заняли — выберите другое")
     key = phone_key(payload.phone)
 
@@ -195,7 +200,7 @@ def create_booking(payload: BookingCreate, db: DB, request: Request):
         booking = Booking(
             start_at=start,
             end_at=end,
-            **payload.model_dump(exclude={"start"}),
+            **payload.model_dump(exclude={"start", "slots"}),
             status=BookingStatus.CONFIRMED,
         )
         db.add(booking)

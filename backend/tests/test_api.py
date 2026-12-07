@@ -55,6 +55,7 @@ def test_config(client):
     r = client.get("/api/config")
     assert r.status_code == 200
     assert r.json()["slot_minutes"] > 0
+    assert r.json()["max_booking_slots"] >= 1
 
 
 def test_default_schedule_has_evening_slots(client):
@@ -68,6 +69,32 @@ def test_book_and_slot_becomes_taken(client):
     assert r.json()["status"] == "confirmed"
     assert book(client, start, "Пётр").status_code == 409
     assert first_free_slot(client) != start
+
+
+def test_multi_slot_booking(client):
+    days = client.get(
+        "/api/availability", params={"from": date.today(), "to": date.today() + timedelta(days=14)}
+    ).json()["days"]
+    # День, где первые четыре окна вечера свободны: берём 3 подряд, начиная со второго
+    day = next(d for d in days if len(d["slots"]) > 6 and all(s["available"] for s in d["slots"][-4:]))
+    s = day["slots"]
+    a, b, c, d = s[-4]["start"], s[-3]["start"], s[-2]["start"], s[-1]["start"]
+    body = lambda start, n, name: {**FORM, "start": start, "slots": n, "name": name, "phone": "+79990001122"}
+
+    # Не помещается в рабочий день
+    assert client.post("/api/bookings", json=body(b, 4, "Длинный")).status_code == 422
+    assert client.post("/api/bookings", json=body(b, 99, "Огромный")).status_code == 422
+
+    r = client.post("/api/bookings", json=body(b, 2, "Двойной"))
+    assert r.status_code == 201, r.text
+    assert r.json()["end"] == d  # конец = начало последнего окна дня
+
+    taken = {x["start"]: x["available"] for x in all_slots(client)}
+    assert not taken[b] and not taken[c] and taken[a] and taken[d]
+    # Пересечение со вторым окном брони — 409
+    assert client.post("/api/bookings", json=body(a, 2, "Пересёкся")).status_code == 409
+    assert client.post("/api/bookings", json=body(c, 1, "Внутри")).status_code == 409
+    assert client.post("/api/bookings", json=body(d, 1, "После")).status_code == 201
 
 
 def test_rejects_off_grid_time(client):

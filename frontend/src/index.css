@@ -312,6 +312,65 @@ body {
 .form {
   min-width: 0;
 }
+.pane--form {
+  padding: var(--spacing-8);
+}
+.form__head {
+  flex-wrap: wrap;
+}
+.form__head > :nth-child(2) {
+  flex: 1 1 240px;
+}
+/* Дата и время — двумя ровными строками, без переноса посреди диапазона */
+.form__when {
+  text-wrap: balance;
+}
+.form__date,
+.form__time {
+  display: block;
+  white-space: nowrap;
+}
+.form__time {
+  color: var(--color-text-accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.form__head > :first-child {
+  align-self: center;
+}
+.form__duration {
+  flex: 0 1 220px;
+}
+/* Поля в две колонки, на узких экранах — в одну */
+.form__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: var(--spacing-4) var(--spacing-5);
+  align-items: start;
+}
+.form__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-4);
+}
+.form__footer > p {
+  flex: 1 1 320px;
+  margin: 0;
+}
+@media (max-width: 480px) {
+  .pane--form {
+    padding: var(--spacing-4);
+  }
+  .form__when {
+    --text-heading-2-size: 1.25rem;
+  }
+  .form__duration,
+  .form__footer > button {
+    flex: 1 1 100%;
+  }
+}
 
 /* ---------- Экран успеха ---------- */
 .success {

@@ -21,7 +21,7 @@ import { VStack } from '@astryxdesign/core/VStack'
 import { LogIn, RefreshCw } from 'lucide-react'
 import { api, ApiError, type Booking, type BookingRequest, type Config, type Day } from './api'
 import { Backdrop, Brand, ThemeToggle } from './components/Backdrop'
-import { daysInMonth, formatLongDate, formatTime, localInput, parseYmd, ymd } from './dates'
+import { daysInMonth, formatDuration, formatLongDate, formatTime, localInput, parseYmd, ymd } from './dates'
 import { Calendar } from './components/Calendar'
 import { SlotList } from './components/SlotList'
 import { EMPTY_CONTACT, type Contact } from './contact'
@@ -52,6 +52,8 @@ export default function App() {
   const [date, setDate] = useState<string | null>(null)
   const [slot, setSlot] = useState<string | null>(null)
   const [step, setStep] = useState<Phase>('pick')
+  // Сколько окон подряд занимает съёмка
+  const [slotCount, setSlotCount] = useState(1)
 
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -69,7 +71,10 @@ export default function App() {
   // Уведомление может оказаться за экраном (на телефоне форма ниже) — показываем его
   useEffect(() => {
     if (!notice) return
-    noticeRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' })
+    noticeRef.current?.scrollIntoView({
+      behavior: scrollBehavior(),
+      block: 'center',
+    })
   }, [notice])
 
   useEffect(() => {
@@ -133,24 +138,37 @@ export default function App() {
     setStep('pick')
     setNotice(null)
     if (window.matchMedia('(max-width: 839px)').matches) {
-      requestAnimationFrame(() => paneRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }))
+      requestAnimationFrame(() =>
+        paneRef.current?.scrollIntoView({
+          behavior: scrollBehavior(),
+          block: 'start',
+        }),
+      )
     }
   }, [])
 
   const selectSlot = (s: string) => {
     setSlot(s)
+    setSlotCount(1)
     setSubmitError(null)
     setStep('form')
+    // Календарь исчезает, форма встаёт на его место — показываем её начало
+    requestAnimationFrame(() =>
+      paneRef.current?.scrollIntoView({
+        behavior: scrollBehavior(),
+        block: 'start',
+      }),
+    )
   }
 
-  async function submit(data: Omit<BookingRequest, 'start'>) {
+  async function submit(data: Omit<BookingRequest, 'start' | 'slots'>) {
     // Повторный Enter во время отправки иначе получил бы 409 и сбросил экран успеха
     if (!slot || sending.current) return
     sending.current = true
     setSubmitting(true)
     setSubmitError(null)
     try {
-      setBooking(await api.book({ start: slot, ...data }))
+      setBooking(await api.book({ start: slot, slots: slotCount, ...data }))
       setStep('done')
       setContact(EMPTY_CONTACT)
       setReloadKey((k) => k + 1)
@@ -201,7 +219,23 @@ export default function App() {
   }
 
   const tz = config.timezone
-  const summary = date && slot ? `${formatLongDate(date)}, ${formatTime(slot, tz)}` : ''
+  // Свободные окна подряд от выбранного — из них собираются варианты длительности
+  const daySlots = date ? (days[date]?.slots ?? []) : []
+  const run: string[] = []
+  for (let i = daySlots.findIndex((s) => s.start === slot); i >= 0 && i < daySlots.length; i++) {
+    const s = daySlots[i]
+    if (!s.available || (run.length && daySlots[i - 1].end !== s.start)) break
+    run.push(s.end)
+    if (run.length >= config.max_booking_slots) break
+  }
+  const durations = run.map((_, i) => ({
+    value: String(i + 1),
+    label: formatDuration((i + 1) * config.slot_minutes),
+  }))
+  const count = Math.min(slotCount, Math.max(run.length, 1))
+  const endIso = run[count - 1]
+  const range = (from: string, to?: string) =>
+    to ? `${formatTime(from, tz)}–${formatTime(to, tz)}` : formatTime(from, tz)
   const first = parseYmd(config.first_date)
   const last = parseYmd(config.last_date)
   const cur = monthIndex(view.year, view.month)
@@ -216,7 +250,11 @@ export default function App() {
     return (
       <Shell>
         <Card maxWidth={560} padding={8} elevation="low" className="panel panel--center">
-          <Success booking={booking} summary={summary} onDone={restart} />
+          <Success
+            booking={booking}
+            summary={`${formatLongDate(date ?? booking.start.slice(0, 10))}, ${range(booking.start, booking.end)}`}
+            onDone={restart}
+          />
         </Card>
       </Shell>
     )
@@ -236,23 +274,10 @@ export default function App() {
         </VStack>
       )}
 
-      <Card padding={0} elevation="low" className="panel split">
-        <Calendar
-          year={view.year}
-          month={view.month}
-          direction={dir}
-          days={days}
-          loading={loadingMonth}
-          selected={date}
-          today={config.first_date}
-          canPrev={cur > monthIndex(first.y, first.m)}
-          canNext={cur < monthIndex(last.y, last.m)}
-          onPrev={() => shift(-1)}
-          onNext={() => shift(1)}
-          onSelect={selectDate}
-        />
-        <section className="pane" ref={paneRef} key={step === 'form' ? 'form' : (date ?? 'none')}>
-          {step === 'form' && slot ? (
+      {step === 'form' && slot ? (
+        // На шаге заявки календарь не нужен — вся карточка отдана форме
+        <Card padding={0} elevation="low" className="panel">
+          <section className="pane pane--form" ref={paneRef} key="form">
             <Suspense
               fallback={
                 <Center minHeight={320}>
@@ -263,7 +288,11 @@ export default function App() {
               <BookingForm
                 values={contact}
                 onChange={setContact}
-                summary={summary}
+                dateLabel={date ? formatLongDate(date) : ''}
+                timeLabel={slot ? range(slot, endIso) : ''}
+                durations={durations}
+                slots={count}
+                onSlotsChange={setSlotCount}
                 shootLocal={localInput(slot, tz)}
                 submitting={submitting}
                 error={submitError}
@@ -271,7 +300,25 @@ export default function App() {
                 onSubmit={submit}
               />
             </Suspense>
-          ) : (
+          </section>
+        </Card>
+      ) : (
+        <Card padding={0} elevation="low" className="panel split">
+          <Calendar
+            year={view.year}
+            month={view.month}
+            direction={dir}
+            days={days}
+            loading={loadingMonth}
+            selected={date}
+            today={config.first_date}
+            canPrev={cur > monthIndex(first.y, first.m)}
+            canNext={cur < monthIndex(last.y, last.m)}
+            onPrev={() => shift(-1)}
+            onNext={() => shift(1)}
+            onSelect={selectDate}
+          />
+          <section className="pane" ref={paneRef} key={date ?? 'none'}>
             <SlotList
               day={date ? (days[date] ?? null) : null}
               timezone={tz}
@@ -279,9 +326,9 @@ export default function App() {
               nothingFree={nothingFree}
               onSelect={selectSlot}
             />
-          )}
-        </section>
-      </Card>
+          </section>
+        </Card>
+      )}
     </Shell>
   )
 }

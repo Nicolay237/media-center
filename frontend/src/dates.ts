@@ -41,6 +41,13 @@ export function formatTime(iso: string, timeZone: string) {
   )
 }
 
+/** «30 мин», «1 ч», «1 ч 30 мин» */
+export function formatDuration(minutes: number) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return [h && `${h} ч`, m && `${m} мин`].filter(Boolean).join(' ')
+}
+
 export function hourIn(iso: string, timeZone: string) {
   return Number(
     new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone }).format(

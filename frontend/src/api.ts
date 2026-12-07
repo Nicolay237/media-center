@@ -2,6 +2,8 @@ export interface Config {
   timezone: string
   slot_minutes: number
   booking_horizon_days: number
+  /** Сколько окон подряд можно занять одной заявкой */
+  max_booking_slots: number
   first_date: string // YYYY-MM-DD
   last_date: string
 }
@@ -21,6 +23,8 @@ export interface Day {
 /** Заявка в медиастудию; start — дата и время съёмок (выбранное окно) */
 export interface BookingRequest {
   start: string
+  /** Сколько окон подряд занять, по умолчанию 1 */
+  slots?: number
   name: string
   department: string
   position: string
