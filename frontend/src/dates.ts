@@ -1,3 +1,5 @@
+import type { ISODateTimeString } from '@astryxdesign/core/DateTimeInput'
+
 /** Работа с датами вида YYYY-MM-DD без часовых поясов (это «календарные» даты центра). */
 
 export const pad = (n: number) => String(n).padStart(2, '0')
@@ -78,3 +80,6 @@ export function plural(n: number, one: string, few: string, many: string) {
   if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
   return many
 }
+
+/** «YYYY-MM-DDTHH:MM» для DateTimeInput; пустая строка — нет значения */
+export const isoDateTime = (v: string) => (v ? (v.slice(0, 16) as ISODateTimeString) : undefined)

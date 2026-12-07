@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Heading } from '@astryxdesign/core/Heading'
+import { Icon } from '@astryxdesign/core/Icon'
+import { Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/VStack'
+import { ArrowLeft, KeyRound, Lock, LockKeyhole, LogIn } from 'lucide-react'
 import { adminApi, ApiError } from '../api'
 
 const LOCK_KEY = 'mc-login-locked-until'
@@ -47,7 +56,7 @@ export function Login({ onLogin, notice }: { onLogin: (token: string) => void; n
     return () => clearInterval(t)
   }, [lockedUntil])
 
-  async function submit(e: FormEvent | KeyboardEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault()
     if (!password || locked || busy) return
     setBusy(true)
@@ -78,53 +87,61 @@ export function Login({ onLogin, notice }: { onLogin: (token: string) => void; n
       [0, -10, 10, -10, 10, 0].map((x) => ({ transform: `translateX(${x}px)` })),
       { duration: 450, easing: 'ease-out' },
     )
-    requestAnimationFrame(() => form.querySelector<HTMLElement>('md-outlined-text-field')?.focus())
+    requestAnimationFrame(() => form.querySelector<HTMLElement>('input')?.focus())
   }
 
   return (
-    <form className="card login" onSubmit={submit} ref={formRef}>
-      <div className="login__badge" data-locked={locked || undefined} aria-hidden>
-        <md-icon aria-hidden>{locked ? 'lock_clock' : 'lock'}</md-icon>
-      </div>
-      <h1 className="login__title">Вход в админку</h1>
-      <p className="login__text">Записи клиентов и настройки расписания</p>
-      {notice && !error && !locked && (
-        <div className="banner banner--floating banner--flush" role="status">
-          <md-icon aria-hidden>schedule</md-icon>
-          <span>{notice}</span>
-        </div>
-      )}
-
-      {locked ? (
-        <div className="lockout" role="alert">
-          <span className="lockout__timer" aria-hidden>
-            {mmss(secondsLeft)}
+    <form className="login" onSubmit={submit} ref={formRef}>
+      <Card padding={8} elevation="low" className="panel">
+        <VStack gap={4} hAlign="center">
+          <span className="login__badge" data-locked={locked || undefined} aria-hidden>
+            <Icon icon={locked ? LockKeyhole : Lock} size="lg" />
           </span>
-          <span>Слишком много неверных попыток. Вход снова станет доступен, когда таймер дойдёт до нуля.</span>
-        </div>
-      ) : (
-        <md-outlined-text-field
-          label="Пароль"
-          type="password"
-          autocomplete="current-password"
-          value={password}
-          error={Boolean(error)}
-          errorText={error ?? ''}
-          onInput={(e: { target: EventTarget }) => setPassword((e.target as HTMLInputElement).value)}
-          onKeyDown={(e: KeyboardEvent) => e.key === 'Enter' && submit(e)}
-        >
-          <md-icon aria-hidden slot="leading-icon">key</md-icon>
-        </md-outlined-text-field>
-      )}
+          <VStack gap={1} hAlign="center">
+            <Heading level={1} justify="center">
+              Вход в админку
+            </Heading>
+            <Text color="secondary" justify="center">
+              Записи клиентов и настройки расписания
+            </Text>
+          </VStack>
+          {notice && !error && !locked && <Banner status="info" title={notice} />}
 
-      <md-filled-button type="submit" className="submit" disabled={busy || locked || !password}>
-        {busy ? <md-circular-progress slot="icon" indeterminate /> : <md-icon aria-hidden slot="icon">login</md-icon>}
-        Войти
-      </md-filled-button>
-      <md-text-button href="/">
-        <md-icon aria-hidden slot="icon">arrow_back</md-icon>
-        На сайт
-      </md-text-button>
+          {locked ? (
+            <VStack gap={2} hAlign="center" role="alert">
+              <span className="lockout__timer" aria-hidden>
+                {mmss(secondsLeft)}
+              </span>
+              <Text color="secondary" justify="center">
+                Слишком много неверных попыток. Вход снова станет доступен, когда таймер дойдёт до нуля.
+              </Text>
+            </VStack>
+          ) : (
+            <TextInput
+              label="Пароль"
+              type="password"
+              autoComplete="current-password"
+              width="100%"
+              startIcon={KeyRound}
+              value={password}
+              onChange={setPassword}
+              status={error ? { type: 'error', message: error } : undefined}
+            />
+          )}
+
+          <Button
+            type="submit"
+            variant="primary"
+            size="lg"
+            width="100%"
+            label="Войти"
+            icon={<Icon icon={LogIn} />}
+            isLoading={busy}
+            isDisabled={locked || !password}
+          />
+          <Button href="/" variant="ghost" label="На сайт" icon={<Icon icon={ArrowLeft} />} />
+        </VStack>
+      </Card>
     </form>
   )
 }

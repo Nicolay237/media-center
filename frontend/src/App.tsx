@@ -1,19 +1,39 @@
-import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Center } from '@astryxdesign/core/Center'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { Step, Stepper } from '@astryxdesign/core/Stepper'
+import { VStack } from '@astryxdesign/core/VStack'
+import { LogIn, RefreshCw } from 'lucide-react'
 import { api, ApiError, type Booking, type BookingRequest, type Config, type Day } from './api'
 import { Backdrop, Brand, ThemeToggle } from './components/Backdrop'
 import { daysInMonth, formatLongDate, formatTime, localInput, parseYmd, ymd } from './dates'
 import { Calendar } from './components/Calendar'
 import { SlotList } from './components/SlotList'
-import { BookingForm, EMPTY_CONTACT, type Contact } from './components/BookingForm'
+import { EMPTY_CONTACT, type Contact } from './contact'
+
+// Форма с выбором даты сдачи заметно тяжелее календаря — грузим её, когда выбрано время
+const BookingForm = lazy(() => import('./components/BookingForm').then((m) => ({ default: m.BookingForm })))
+const loadForm = () => import('./components/BookingForm')
 import { Success } from './components/Success'
 
-type Step = 'pick' | 'form' | 'done'
+type Phase = 'pick' | 'form' | 'done'
 
-const STEPS: { id: Step | 'time'; label: string }[] = [
-  { id: 'pick', label: 'Дата' },
-  { id: 'time', label: 'Время' },
-  { id: 'form', label: 'Заявка' },
-]
+const STEPS = ['Дата', 'Время', 'Заявка']
 
 const monthIndex = (y: number, m: number) => y * 12 + m
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -31,7 +51,7 @@ export default function App() {
 
   const [date, setDate] = useState<string | null>(null)
   const [slot, setSlot] = useState<string | null>(null)
-  const [step, setStep] = useState<Step>('pick')
+  const [step, setStep] = useState<Phase>('pick')
 
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -41,8 +61,8 @@ export default function App() {
   const [contact, setContact] = useState<Contact>(EMPTY_CONTACT)
   const [nothingFree, setNothingFree] = useState(false)
 
-  const paneRef = useRef<HTMLDivElement>(null)
-  const noticeRef = useRef<HTMLDivElement>(null)
+  const paneRef = useRef<HTMLElement>(null)
+  const noticeRef = useRef<HTMLElement>(null)
   const sending = useRef(false)
   const autoPicked = useRef(false)
 
@@ -50,7 +70,6 @@ export default function App() {
   useEffect(() => {
     if (!notice) return
     noticeRef.current?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' })
-    noticeRef.current?.focus({ preventScroll: true })
   }, [notice])
 
   useEffect(() => {
@@ -108,6 +127,7 @@ export default function App() {
   }, [config, view, reloadKey])
 
   const selectDate = useCallback((d: string) => {
+    loadForm()
     setDate(d)
     setSlot(null)
     setStep('pick')
@@ -160,13 +180,12 @@ export default function App() {
   if (fatal) {
     return (
       <Shell>
-        <div className="card card--center">
-          <div className="banner" role="alert">
-            <md-icon aria-hidden>cloud_off</md-icon>
-            <span>{fatal}</span>
-          </div>
-          <md-filled-tonal-button onClick={() => location.reload()}>Обновить</md-filled-tonal-button>
-        </div>
+        <Card maxWidth={560} padding={6} elevation="low" className="panel">
+          <VStack gap={4} hAlign="start">
+            <Banner status="error" title={fatal} />
+            <Button label="Обновить" icon={<Icon icon={RefreshCw} />} onClick={() => location.reload()} />
+          </VStack>
+        </Card>
       </Shell>
     )
   }
@@ -174,9 +193,9 @@ export default function App() {
   if (!config) {
     return (
       <Shell>
-        <div className="card card--center">
-          <md-circular-progress indeterminate />
-        </div>
+        <Center minHeight={320}>
+          <Spinner size="xl" aria-label="Загружаем расписание" />
+        </Center>
       </Shell>
     )
   }
@@ -196,39 +215,28 @@ export default function App() {
   if (step === 'done' && booking) {
     return (
       <Shell>
-        <div className="card card--center">
+        <Card maxWidth={560} padding={8} elevation="low" className="panel panel--center">
           <Success booking={booking} summary={summary} onDone={restart} />
-        </div>
+        </Card>
       </Shell>
     )
   }
 
   return (
     <Shell>
-      <ol className="stepper" aria-label="Шаги записи">
-        {STEPS.map((s, i) => (
-          <li
-            key={s.id}
-            data-state={i < activeStep ? 'done' : i === activeStep ? 'active' : 'todo'}
-            aria-current={i === activeStep ? 'step' : undefined}
-          >
-            <span className="stepper__num">{i < activeStep ? <md-icon aria-hidden>check</md-icon> : i + 1}</span>
-            {s.label}
-          </li>
+      <Stepper activeStep={activeStep} label="Шаги записи" density="compact">
+        {STEPS.map((label, i) => (
+          <Step key={label} step={i} label={label} />
         ))}
-      </ol>
+      </Stepper>
 
       {notice && (
-        <div className="banner banner--floating" role="alert" ref={noticeRef} tabIndex={-1}>
-          <md-icon aria-hidden>info</md-icon>
-          <span>{notice}</span>
-          <md-icon-button aria-label="Закрыть" onClick={() => setNotice(null)}>
-            <md-icon aria-hidden>close</md-icon>
-          </md-icon-button>
-        </div>
+        <VStack ref={noticeRef}>
+          <Banner status="info" title={notice} isDismissable dismissLabel="Закрыть" onDismiss={() => setNotice(null)} />
+        </VStack>
       )}
 
-      <div className="card card--split">
+      <Card padding={0} elevation="low" className="panel split">
         <Calendar
           year={view.year}
           month={view.month}
@@ -243,49 +251,53 @@ export default function App() {
           onNext={() => shift(1)}
           onSelect={selectDate}
         />
-        <div className="pane" ref={paneRef} key={step === 'form' ? 'form' : date ?? 'none'}>
+        <section className="pane" ref={paneRef} key={step === 'form' ? 'form' : (date ?? 'none')}>
           {step === 'form' && slot ? (
-            <BookingForm
-              values={contact}
-              onChange={setContact}
-              summary={summary}
-              shootLocal={localInput(slot, tz)}
-              submitting={submitting}
-              error={submitError}
-              onBack={() => setStep('pick')}
-              onSubmit={submit}
-            />
+            <Suspense
+              fallback={
+                <Center minHeight={320}>
+                  <Spinner size="lg" aria-label="Открываем форму" />
+                </Center>
+              }
+            >
+              <BookingForm
+                values={contact}
+                onChange={setContact}
+                summary={summary}
+                shootLocal={localInput(slot, tz)}
+                submitting={submitting}
+                error={submitError}
+                onBack={() => setStep('pick')}
+                onSubmit={submit}
+              />
+            </Suspense>
           ) : (
             <SlotList
-              day={date ? days[date] ?? null : null}
+              day={date ? (days[date] ?? null) : null}
               timezone={tz}
               selected={slot}
               nothingFree={nothingFree}
               onSelect={selectSlot}
             />
           )}
-        </div>
-      </div>
-
+        </section>
+      </Card>
     </Shell>
   )
 }
 
 function Shell({ children }: { children: ReactNode }) {
   return (
-    <div className="shell">
+    <VStack className="shell">
       <Backdrop />
-      <header className="topbar">
+      <HStack as="header" className="topbar" hAlign="between" vAlign="center" gap={2}>
         <Brand />
-        <div className="topbar__actions">
+        <HStack gap={2} vAlign="center">
           <ThemeToggle />
-          <md-filled-tonal-button href="/admin" className="login-btn">
-            <md-icon aria-hidden slot="icon">login</md-icon>
-            Войти
-          </md-filled-tonal-button>
-        </div>
-      </header>
-      <main className="main">
+          <Button href="/admin" label="Войти" icon={<Icon icon={LogIn} />} />
+        </HStack>
+      </HStack>
+      <VStack as="main" className="main" gap={5}>
         <h1 className="hero" aria-label="Запишитесь на удобное время">
           <span className="hero__word" style={{ '--i': 0 } as CSSProperties} aria-hidden>
             Запишитесь
@@ -302,7 +314,7 @@ function Shell({ children }: { children: ReactNode }) {
           </span>
         </h1>
         {children}
-      </main>
-    </div>
+      </VStack>
+    </VStack>
   )
 }

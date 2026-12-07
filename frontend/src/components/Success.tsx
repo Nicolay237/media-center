@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
+import { Button } from '@astryxdesign/core/Button'
+import { Icon } from '@astryxdesign/core/Icon'
+import { Text } from '@astryxdesign/core/Text'
+import { VStack } from '@astryxdesign/core/VStack'
+import { Plus } from 'lucide-react'
 import type { Booking } from '../api'
 
-/** Форма «cookie» из библиотеки фигур M3 Expressive: круг с мягкими волнами по краю */
+/** Круг с мягкими волнами по краю */
 function cookiePath(lobes = 9, r = 46, amp = 4, cx = 50, cy = 50) {
   const pts: string[] = []
   const steps = 180
@@ -14,7 +19,7 @@ function cookiePath(lobes = 9, r = 46, amp = 4, cx = 50, cy = 50) {
 }
 
 const COOKIE = cookiePath()
-const CONFETTI_COLORS = ['primary', 'tertiary', 'secondary', 'primary-container', 'tertiary-container']
+const CONFETTI_COLORS = ['accent', 'success', 'warning', 'info', 'text-green']
 const SHAPES = ['circle', 'square', 'pill']
 
 /** Конфетти: частицы разлетаются из центра бейджа и падают */
@@ -29,18 +34,18 @@ function Confetti() {
           '--y': `${Math.sin(angle) * dist * 0.7 - 60}px`,
           '--r': `${Math.round(Math.random() * 720 - 360)}deg`,
           '--d': `${Math.round(Math.random() * 120)}ms`,
-          '--c': `var(--md-sys-color-${CONFETTI_COLORS[i % CONFETTI_COLORS.length]})`,
+          '--c': `var(--color-${CONFETTI_COLORS[i % CONFETTI_COLORS.length]})`,
           shape: SHAPES[i % SHAPES.length],
         }
       }),
     [],
   )
   return (
-    <div className="confetti" aria-hidden>
+    <span className="confetti" aria-hidden>
       {pieces.map(({ shape, ...style }, i) => (
         <span key={i} data-shape={shape} style={style as CSSProperties} />
       ))}
-    </div>
+    </span>
   )
 }
 
@@ -54,8 +59,8 @@ export function Success({ booking, summary, onDone }: Props) {
   const titleRef = useRef<HTMLHeadingElement>(null)
   useEffect(() => titleRef.current?.focus(), [])
   return (
-    <section className="success">
-      <div className="success__badge" aria-hidden>
+    <VStack as="section" gap={3} hAlign="center" className="success">
+      <span className="success__badge" aria-hidden>
         <Confetti />
         <svg viewBox="0 0 100 100">
           <path d={COOKIE} />
@@ -63,17 +68,18 @@ export function Success({ booking, summary, onDone }: Props) {
         <svg className="success__check" viewBox="0 0 24 24">
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
-      </div>
-      <h2 className="success__title" ref={titleRef} tabIndex={-1}>Заявка отправлена!</h2>
-      <p className="success__when">{summary}</p>
-      <p className="success__text">
-        {booking.name}, время съёмок за вами. Номер заявки — <b>№{booking.id}</b>.
-        Сотрудник медиастудии свяжется с вами, если понадобятся детали.
-      </p>
-      <md-filled-tonal-button onClick={onDone}>
-        <md-icon aria-hidden slot="icon">add</md-icon>
-        Новая заявка
-      </md-filled-tonal-button>
-    </section>
+      </span>
+      <h2 className="success__title" ref={titleRef} tabIndex={-1}>
+        Заявка отправлена!
+      </h2>
+      <Text type="large" weight="semibold" color="accent">
+        {summary}
+      </Text>
+      <Text as="p" color="secondary" justify="center" textWrap="pretty">
+        {booking.name}, время съёмок за вами. Номер заявки — <b>№{booking.id}</b>. Сотрудник медиастудии
+        свяжется с вами, если понадобятся детали.
+      </Text>
+      <Button label="Новая заявка" icon={<Icon icon={Plus} />} onClick={onDone} />
+    </VStack>
   )
 }

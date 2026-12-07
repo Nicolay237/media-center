@@ -1,20 +1,19 @@
 import { useCallback, useRef, useState } from 'react'
+import { Button } from '@astryxdesign/core/Button'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { VStack } from '@astryxdesign/core/VStack'
+import { CalendarClock, ClipboardList, LogOut } from 'lucide-react'
 import { adminToken, ApiError } from '../api'
 import { Backdrop, Brand, ThemeToggle } from '../components/Backdrop'
 import { BookingsView } from './BookingsView'
 import { Login } from './Login'
 import { ScheduleView } from './ScheduleView'
 import './admin.css'
-// Выпадающие списки нужны только в админке — грузим их вместе с её чанком
-import '@material/web/select/outlined-select.js'
-import '@material/web/select/select-option.js'
 
 type Tab = 'bookings' | 'schedule'
-
-const TABS: { id: Tab; label: string; icon: string }[] = [
-  { id: 'bookings', label: 'Записи', icon: 'event_note' },
-  { id: 'schedule', label: 'Расписание', icon: 'schedule' },
-]
 
 export default function AdminApp() {
   const [token, setToken] = useState(adminToken.get())
@@ -43,35 +42,30 @@ export default function AdminApp() {
     dirty.current = d
   }, [])
 
-  function switchTab(next: Tab) {
+  function switchTab(next: string) {
     if (next === tab) return
     if (dirty.current && !confirm('Изменения расписания не сохранены. Уйти без сохранения?')) return
     dirty.current = false
-    setTab(next)
+    setTab(next as Tab)
   }
 
   return (
-    <div className="shell">
+    <VStack className="shell">
       <Backdrop />
-      <header className="topbar topbar--admin">
+      <HStack as="header" className="topbar" hAlign="between" vAlign="center" gap={2}>
         <Brand suffix="админка" />
-        <div className="topbar__actions">
+        <HStack gap={1} vAlign="center">
           <ThemeToggle />
           {token && (
             <>
-              <md-text-button onClick={logout} className="hide-sm">
-                <md-icon aria-hidden slot="icon">logout</md-icon>
-                Выйти
-              </md-text-button>
-              <md-icon-button onClick={logout} aria-label="Выйти" className="show-sm">
-                <md-icon aria-hidden>logout</md-icon>
-              </md-icon-button>
+              <Button label="Выйти" variant="ghost" icon={<Icon icon={LogOut} />} onClick={logout} className="hide-sm" />
+              <IconButton label="Выйти" variant="ghost" icon={<Icon icon={LogOut} />} onClick={logout} className="show-sm" />
             </>
           )}
-        </div>
-      </header>
+        </HStack>
+      </HStack>
 
-      <main className="main">
+      <VStack as="main" className="main" gap={5}>
         {!token ? (
           <Login
             notice={expired ? 'Сессия истекла — войдите снова' : null}
@@ -83,27 +77,16 @@ export default function AdminApp() {
           />
         ) : (
           <>
-            <nav className="segmented" aria-label="Разделы">
-              {TABS.map((t) => (
-                <button
-                  key={t.id}
-                  type="button"
-                  aria-current={tab === t.id ? 'page' : undefined}
-                  data-active={tab === t.id || undefined}
-                  onClick={() => switchTab(t.id)}
-                >
-                  <md-icon aria-hidden>{t.icon}</md-icon>
-                  {t.label}
-                </button>
-              ))}
-              <span className="segmented__thumb" data-index={TABS.findIndex((t) => t.id === tab)} aria-hidden />
-            </nav>
-            <div key={tab} className="admin-view">
+            <SegmentedControl label="Разделы" value={tab} onChange={switchTab} size="lg">
+              <SegmentedControlItem value="bookings" label="Записи" icon={<Icon icon={ClipboardList} />} />
+              <SegmentedControlItem value="schedule" label="Расписание" icon={<Icon icon={CalendarClock} />} />
+            </SegmentedControl>
+            <VStack key={tab} gap={5} className="admin-view">
               {tab === 'bookings' ? <BookingsView onError={onError} /> : <ScheduleView onError={onError} onDirty={onDirty} />}
-            </div>
+            </VStack>
           </>
         )}
-      </main>
-    </div>
+      </VStack>
+    </VStack>
   )
 }

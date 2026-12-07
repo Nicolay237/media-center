@@ -1,49 +1,17 @@
-import {
-  argbFromHex,
-  hexFromArgb,
-  Hct,
-  MaterialDynamicColors,
-  SchemeTonalSpot,
-} from '@material/material-color-utilities'
+import { useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 
-/** Seed-цвет бренда — вся палитра строится от него. TonalSpot даёт мягкие, пастельные тона. */
-export const SEED_COLOR = '#8FCFA4' // пастельный мятно-зелёный
-
-export type Theme = 'light' | 'dark'
+export type Mode = 'light' | 'dark'
 
 const STORAGE_KEY = 'mc-theme'
+const listeners = new Set<() => void>()
+const mq = matchMedia('(prefers-color-scheme: dark)')
+let saved: Mode | null = readSaved()
 
-function schemeVars(isDark: boolean): string {
-  // specVersion '2025' — цветовая спецификация M3 Expressive
-  const scheme = new SchemeTonalSpot(Hct.fromInt(argbFromHex(SEED_COLOR)), isDark, 0, '2025')
-  const colors = new MaterialDynamicColors().allColors
-    .filter((c) => !c.name.endsWith('palette_key_color'))
-    .map((c) => `--md-sys-color-${c.name.replaceAll('_', '-')}: ${hexFromArgb(c.getArgb(scheme))};`)
-    .join('\n')
-  return `color-scheme: ${isDark ? 'dark' : 'light'}; --blob-opacity: ${isDark ? 0.3 : 0.75}; ${colors}`
-}
+// Пока пользователь не выбрал тему сам — следуем системной
+mq.addEventListener('change', () => emit())
 
-/**
- * Без выбора пользователя тема следует системной; выбранная хранится в
- * атрибуте data-theme на <html> и в localStorage.
- */
-export function applyTheme() {
-  const light = schemeVars(false)
-  const dark = schemeVars(true)
-  const style = document.createElement('style')
-  style.id = 'md-sys-color'
-  style.textContent = `
-:root { ${light} }
-@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { ${dark} } }
-:root[data-theme='dark'] { ${dark} }
-`
-  document.head.prepend(style)
-
-  const saved = readSaved()
-  if (saved) document.documentElement.dataset.theme = saved
-}
-
-function readSaved(): Theme | null {
+function readSaved(): Mode | null {
   try {
     const v = localStorage.getItem(STORAGE_KEY)
     return v === 'light' || v === 'dark' ? v : null
@@ -52,31 +20,44 @@ function readSaved(): Theme | null {
   }
 }
 
-export function currentTheme(): Theme {
-  const attr = document.documentElement.dataset.theme
-  if (attr === 'light' || attr === 'dark') return attr
-  return matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+function emit() {
+  for (const l of listeners) l()
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l)
+  return () => listeners.delete(l)
+}
+
+export function currentTheme(): Mode {
+  return saved ?? (mq.matches ? 'dark' : 'light')
+}
+
+/** Текущий режим (светлый/тёмный) для <Theme mode> и кнопки переключения */
+export function useThemeMode(): Mode {
+  return useSyncExternalStore(subscribe, currentTheme)
 }
 
 /**
  * Переключает тему с круговым «раскрытием» новой темы из точки (x, y) — через
- * View Transitions API. Где он не поддерживается, цвета просто плавно меняются.
+ * View Transitions API. Где он не поддерживается, цвета просто меняются.
  */
-export function setTheme(next: Theme, origin?: { x: number; y: number }) {
+export function setTheme(next: Mode, origin?: { x: number; y: number }) {
   const apply = () => {
+    saved = next
     document.documentElement.dataset.theme = next
     try {
       localStorage.setItem(STORAGE_KEY, next)
     } catch {
       /* без сохранения — не страшно */
     }
+    // React должен перерисоваться до снимка «после» у View Transition
+    flushSync(emit)
   }
 
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!document.startViewTransition || reduce || !origin) {
-    document.documentElement.classList.add('theme-fade')
     apply()
-    setTimeout(() => document.documentElement.classList.remove('theme-fade'), 500)
     return
   }
 

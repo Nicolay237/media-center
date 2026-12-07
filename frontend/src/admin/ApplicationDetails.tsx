@@ -1,10 +1,18 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { Button } from '@astryxdesign/core/Button'
+import { DateTimeInput } from '@astryxdesign/core/DateTimeInput'
+import { Heading } from '@astryxdesign/core/Heading'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
+import { Text } from '@astryxdesign/core/Text'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/VStack'
+import { ClipboardCheck, Printer, Save } from 'lucide-react'
 import { adminApi, type AdminBooking, type LabFields } from '../api'
-import { dateIn, formatLocal, formatLongDate, formatTime } from '../dates'
+import { dateIn, formatLocal, formatLongDate, formatTime, isoDateTime } from '../dates'
 
-type InputEv = { target: EventTarget }
-const val = (e: InputEv) => (e.target as HTMLInputElement).value
 /** «2026-12-20T15:30:00» → «2026-12-20T15:30» для поля datetime-local */
 const toInput = (v: string | null) => (v ? v.slice(0, 16) : '')
 
@@ -73,61 +81,66 @@ export function ApplicationDetails({
     ['Дата подачи заявки', createdText(b.created_at, tz)],
   ]
 
-  return (
-    <div className="application">
-      <dl className="application__grid">
-        {rows.map(([k, v]) => (
-          <div key={k} className="application__row">
-            <dt>{k}</dt>
-            <dd>{v || <span className="muted">—</span>}</dd>
-          </div>
-        ))}
-      </dl>
+  const setField = (k: keyof typeof lab) => (v: string | undefined) => setLab((l) => ({ ...l, [k]: v ?? '' }))
 
-      <section className="lab" aria-label="Итоги работы">
-        <h3 className="lab__title">
-          <md-icon aria-hidden>task_alt</md-icon>
-          Заполняется по итогам
-        </h3>
-        <div className="lab__fields">
-          <md-outlined-text-field
+  return (
+    <VStack gap={5} className="application">
+      <MetadataList>
+        {rows.map(([k, v]) => (
+          <MetadataListItem key={k} label={k}>
+            {v ? <Text textWrap="pretty">{v}</Text> : <Text color="secondary">—</Text>}
+          </MetadataListItem>
+        ))}
+      </MetadataList>
+
+      <VStack as="section" gap={4} className="lab" aria-label="Итоги работы">
+        <HStack gap={2} vAlign="center">
+          <Icon icon={ClipboardCheck} color="accent" />
+          <Heading level={3}>Заполняется по итогам</Heading>
+        </HStack>
+        <HStack gap={3} wrap="wrap" vAlign="start" className="lab__fields">
+          <TextInput
             label="Итоговый хронометраж"
             placeholder="Например, 3:20"
             value={lab.final_duration}
-            onInput={(e: InputEv) => setLab((l) => ({ ...l, final_duration: val(e) }))}
+            onChange={setField('final_duration')}
           />
-          <md-outlined-text-field
+          <TextInput
             label="Рабочее время"
             placeholder="Например, 6 часов"
             value={lab.work_time}
-            onInput={(e: InputEv) => setLab((l) => ({ ...l, work_time: val(e) }))}
+            onChange={setField('work_time')}
           />
-          <md-outlined-text-field
+          <DateTimeInput
             label="Фактическая дата и время сдачи"
-            type="datetime-local"
-            value={lab.actual_delivery}
-            onInput={(e: InputEv) => setLab((l) => ({ ...l, actual_delivery: val(e) }))}
+            hasClear
+            hourFormat="24h"
+            weekStartsOn="mon"
+            placeholder="Дата"
+            timePlaceholder="Время"
+            value={isoDateTime(lab.actual_delivery)}
+            onChange={setField('actual_delivery')}
           />
-        </div>
-        <div className="lab__actions">
+        </HStack>
+        <HStack gap={2} vAlign="center" hAlign="end" wrap="wrap">
           {message && (
-            <span className="lab__message" data-ok={message.ok || undefined} role="status">
+            <Text role="status" color={message.ok ? 'accent' : 'secondary'} weight="medium">
               {message.text}
-            </span>
+            </Text>
           )}
-          <md-text-button onClick={() => setPrinting((n) => n + 1)}>
-            <md-icon aria-hidden slot="icon">print</md-icon>
-            Печать заявки
-          </md-text-button>
-          <md-filled-tonal-button onClick={save} disabled={!dirty || saving}>
-            <md-icon aria-hidden slot="icon">save</md-icon>
-            Сохранить итоги
-          </md-filled-tonal-button>
-        </div>
-      </section>
+          <Button variant="ghost" label="Печать заявки" icon={<Icon icon={Printer} />} onClick={() => setPrinting((n) => n + 1)} />
+          <Button
+            label="Сохранить итоги"
+            icon={<Icon icon={Save} />}
+            isLoading={saving}
+            isDisabled={!dirty}
+            onClick={save}
+          />
+        </HStack>
+      </VStack>
 
       {printing > 0 && createPortal(<PrintSheet b={b} tz={tz} />, document.body)}
-    </div>
+    </VStack>
   )
 }
 

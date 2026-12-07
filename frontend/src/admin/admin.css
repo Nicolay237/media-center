@@ -1,464 +1,163 @@
-/* ---------- Админка ---------- */
-.topbar--admin {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.brand__suffix {
-  padding: 2px 10px;
-  border-radius: var(--shape-full);
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
+/* Админка поверх Astryx: только раскладка и свои мелочи, цвета — токены темы */
 
 .admin-view {
-  animation: rise var(--spring-default-dur) var(--spring-fast) both;
+  animation: rise var(--duration-medium) var(--ease-entrance) both;
 }
 
-/* Сегментированные вкладки с «бегунком» */
-.segmented {
-  position: relative;
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  margin: 8px 0 24px;
-  padding: 4px;
-  border-radius: var(--shape-full);
-  background: var(--md-sys-color-surface-container-high);
-}
-.segmented button {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 22px;
-  border: 0;
-  background: none;
-  font-weight: 600;
-  color: var(--md-sys-color-on-surface-variant);
-  cursor: pointer;
-  transition: color var(--effects-dur) var(--effects);
-  --md-icon-size: 20px;
-}
-.segmented button[data-active] {
-  color: var(--md-sys-color-on-primary);
-}
-.segmented__thumb {
-  position: absolute;
-  top: 4px;
-  bottom: 4px;
-  left: 4px;
-  width: calc(50% - 4px);
-  border-radius: var(--shape-full);
-  background: var(--md-sys-color-primary);
-  transition: translate var(--spring-default-dur) var(--spring-fast);
-}
-.segmented__thumb[data-index='1'] {
-  translate: 100% 0;
-}
-
-/* Вход */
+/* ---------- Вход ---------- */
 .login {
-  display: grid;
-  gap: 16px;
+  width: 100%;
   max-width: 440px;
-  margin: 24px auto;
-  padding: 40px 32px 32px;
-  text-align: center;
-}
-.login[data-shake] {
-  animation: shake 500ms var(--effects) both;
-}
-@keyframes shake {
-  20%,
-  60% {
-    translate: -10px 0;
-  }
-  40%,
-  80% {
-    translate: 10px 0;
-  }
+  margin: var(--spacing-8) auto 0;
 }
 .login__badge {
   display: grid;
   place-items: center;
-  justify-self: center;
   width: 72px;
   height: 72px;
-  border-radius: var(--shape-l);
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-  --md-icon-size: 32px;
-  animation: morph 6s ease-in-out infinite;
-}
-.login__title {
-  margin: 0;
-  font-size: 1.75rem;
-  font-weight: 800;
-  font-variation-settings: 'wdth' 115;
-  letter-spacing: -0.02em;
-}
-.login__text {
-  margin: -8px 0 8px;
-  color: var(--md-sys-color-on-surface-variant);
-}
-.login md-outlined-text-field {
-  text-align: left;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-muted);
+  color: var(--color-text-accent);
 }
 .login__badge[data-locked] {
-  background: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
-}
-.lockout {
-  display: grid;
-  gap: 6px;
-  padding: 16px;
-  border-radius: var(--shape-l);
-  background: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
-  font-size: 0.875rem;
-  animation: pop var(--spring-fast-dur) var(--spring-fast) both;
+  background: var(--color-error-muted);
+  color: var(--color-text-error);
 }
 .lockout__timer {
-  font-size: 2.25rem;
-  font-weight: 800;
+  font-family: var(--font-family-code);
+  font-size: var(--font-size-4xl);
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
-  font-variation-settings: 'wdth' 120;
-  line-height: 1;
+  color: var(--color-text-error);
 }
 
-/* Статистика */
+/* ---------- Сводка ---------- */
 .stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
-  margin-bottom: 20px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .stat {
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-rows: auto auto;
-  column-gap: 14px;
+  column-gap: var(--spacing-3);
   align-items: center;
-  padding: 18px 20px;
-  border-radius: var(--shape-xl);
-  background: var(--md-sys-color-surface-container-low);
-  animation: pop var(--spring-default-dur) var(--spring-fast) both;
-  transition: translate var(--spring-fast-dur) var(--spring-fast), border-radius var(--spring-fast-dur) var(--spring-fast);
-}
-.stat:nth-child(2) {
-  animation-delay: 60ms;
-}
-.stat:nth-child(3) {
-  animation-delay: 120ms;
-}
-.stat:hover {
-  translate: 0 -3px;
-  border-radius: var(--shape-l);
+  padding: var(--spacing-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  background: var(--color-background-card);
+  box-shadow: var(--shadow-low);
 }
 .stat__icon {
   grid-row: span 2;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: var(--shape-m);
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-}
-.stat:first-child .stat__icon {
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent-muted);
+  color: var(--color-text-accent);
 }
 .stat__value {
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1;
+  font-family: var(--font-family-heading);
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1.1;
   font-variant-numeric: tabular-nums;
-  font-variation-settings: 'wdth' 120;
-}
-.stat__label {
-  font-size: 0.8125rem;
-  color: var(--md-sys-color-on-surface-variant);
 }
 
-/* Панель фильтров */
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 16px;
+.toolbar > :first-child {
+  flex: 0 1 480px;
 }
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-right: auto;
-}
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 16px;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--shape-s);
-  background: transparent;
-  font-size: 0.875rem;
-  font-weight: 600;
-  cursor: pointer;
-  --md-icon-size: 18px;
-  transition:
-    border-radius var(--spring-fast-dur) var(--spring-fast),
-    background var(--effects-dur) var(--effects),
-    padding var(--spring-fast-dur) var(--spring-fast);
-}
-/* Радиус пилюли — половина высоты, а не --shape-full (999px): пружина с перелётом
-   при возврате от 999px к 12px уводит радиус в минус, и чип на миг становится квадратным */
-.chip:hover {
-  border-radius: 18px;
-}
-.chip[data-selected] {
-  padding-left: 10px;
-  border-color: transparent;
-  border-radius: 18px;
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-}
-.chip[data-selected] md-icon {
-  animation: pop var(--spring-fast-dur) var(--spring-fast) both;
-}
-.switch-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-.refresh[data-spinning] md-icon {
-  animation: spin 800ms linear infinite;
+.toolbar__end {
+  margin-inline-start: auto;
 }
 
-/* Список записей */
-.day-groups {
-  display: grid;
-  gap: 20px;
-}
+/* ---------- Записи ---------- */
 .day-group {
-  animation: rise var(--spring-default-dur) var(--spring-fast) both;
+  animation: rise var(--duration-medium) var(--ease-entrance) both;
   animation-delay: calc(var(--i, 0) * 60ms);
 }
-.day-group__title {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-  margin: 0 8px 10px;
-  font-size: 1.125rem;
-  font-weight: 700;
-}
-.day-group__title::first-letter {
-  text-transform: uppercase;
-}
-.day-group__count {
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: var(--md-sys-color-on-surface-variant);
-}
 .booking-list {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-2);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .booking {
   display: grid;
-  grid-template-columns: 88px 1fr auto;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 16px 14px 20px;
-  background: var(--md-sys-color-surface-container-low);
-  border-radius: var(--shape-xs);
-  animation: slide-in var(--spring-default-dur) var(--spring-fast) both;
-  animation-delay: calc(var(--i, 0) * 40ms + 80ms);
-  transition:
-    border-radius var(--spring-fast-dur) var(--spring-fast),
-    background var(--effects-dur) var(--effects),
-    opacity var(--effects-dur) var(--effects);
-}
-.booking:first-child {
-  border-top-left-radius: var(--shape-xl);
-  border-top-right-radius: var(--shape-xl);
-}
-.booking:last-child {
-  border-bottom-left-radius: var(--shape-xl);
-  border-bottom-right-radius: var(--shape-xl);
-}
-.booking:hover {
-  border-radius: var(--shape-xl);
-  background: var(--md-sys-color-surface-container);
+  grid-template-columns: 88px minmax(0, 1fr) auto;
+  gap: var(--spacing-4);
+  padding: var(--spacing-4) var(--spacing-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-container);
+  background: var(--color-background-card);
+  box-shadow: var(--shadow-low);
+  animation: rise var(--duration-medium) var(--ease-entrance) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
 }
 .booking[data-status='cancelled'] {
+  background: var(--color-background-muted);
+  box-shadow: none;
+}
+.booking[data-status='cancelled'] .booking__start,
+.booking[data-status='cancelled'] .booking__body {
   opacity: 0.6;
 }
-.booking[data-status='cancelled'] .booking__start {
-  text-decoration: line-through;
-}
-@keyframes slide-in {
-  from {
-    opacity: 0;
-    translate: -16px 0;
-  }
-}
-.booking__time {
-  display: grid;
-}
 .booking__start {
-  font-size: 1.5rem;
-  font-weight: 800;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
-  font-variation-settings: 'wdth' 115;
-  color: var(--md-sys-color-primary);
+  line-height: 1.1;
 }
-.booking__end {
-  font-size: 0.75rem;
-  color: var(--md-sys-color-on-surface-variant);
-}
-.booking__name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  font-size: 1.0625rem;
-  font-weight: 700;
-}
-.booking__contacts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-top: 4px;
-  font-size: 0.875rem;
-  --md-icon-size: 16px;
+.booking__body {
+  min-width: 0;
 }
 .booking__contacts a {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--md-sys-color-on-surface-variant);
+  gap: var(--spacing-1-5);
+  color: var(--color-text-accent);
   text-decoration: none;
-}
-.booking__contacts a:hover {
-  color: var(--md-sys-color-primary);
-}
-.booking__body,
-.booking__name,
-.booking__contacts a,
-.booking__comment {
-  min-width: 0;
   overflow-wrap: anywhere;
 }
-.booking__comment {
-  margin: 8px 0 0;
-  padding: 8px 12px;
-  border-radius: var(--shape-s);
-  background: var(--md-sys-color-surface-container-high);
-  font-size: 0.875rem;
-  white-space: pre-wrap;
+.booking__contacts a:hover {
+  text-decoration: underline;
 }
-.status {
-  padding: 2px 10px;
-  border-radius: var(--shape-full);
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-}
-.status[data-status='pending'] {
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
-}
-.status[data-status='cancelled'] {
-  background: var(--md-sys-color-surface-container-highest);
-  color: var(--md-sys-color-on-surface-variant);
-}
-.confirm {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  animation: pop var(--spring-fast-dur) var(--spring-fast) both;
-}
-.danger {
-  --md-filled-button-container-color: var(--md-sys-color-error);
-  --md-filled-button-label-text-color: var(--md-sys-color-on-error);
-  --md-filled-button-container-height: 40px;
-}
-.empty--admin {
-  min-height: 320px;
+.booking .application {
+  grid-column: 1 / -1;
+  padding-top: var(--spacing-4);
+  border-top: 1px solid var(--color-border);
 }
 
-/* Расписание */
-.schedule {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: 16px;
-  align-items: start;
-  padding-bottom: 96px;
+/* ---------- Заявка и итоги ---------- */
+.lab {
+  padding: var(--spacing-4);
+  border-radius: var(--radius-container);
+  background: var(--color-background-muted);
 }
-.schedule .card {
-  padding: 24px;
+.lab__fields > * {
+  flex: 1 1 220px;
 }
-.schedule__rules {
-  display: grid;
-  gap: 16px;
-}
-.schedule__rules md-outlined-select {
-  width: 100%;
-}
-.section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-.section-head h2 {
-  margin: 0;
-  font-size: 1.375rem;
-  font-weight: 700;
-}
-.section-head p {
-  margin: 4px 0 0;
-  font-size: 0.875rem;
-  color: var(--md-sys-color-on-surface-variant);
-}
-.weekly {
-  display: grid;
-  justify-items: end;
-  padding: 8px 16px;
-  border-radius: var(--shape-l);
-  background: var(--md-sys-color-primary-container);
-  color: var(--md-sys-color-on-primary-container);
-}
+
+/* ---------- Расписание ---------- */
 .weekly__value {
-  font-size: 1.75rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-family: var(--font-family-heading);
+  font-size: var(--font-size-4xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  color: var(--color-text-accent);
   font-variant-numeric: tabular-nums;
 }
-.weekly__label {
-  font-size: 0.75rem;
-}
 .day-rows {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  flex-direction: column;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -467,324 +166,95 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  min-height: 72px;
-  padding: 8px 16px;
-  border-radius: var(--shape-m);
-  background: var(--md-sys-color-surface-container);
-  animation: slide-in var(--spring-default-dur) var(--spring-fast) both;
+  gap: var(--spacing-3);
+  min-height: 56px;
+  padding-block: var(--spacing-2);
+  border-top: 1px solid var(--color-border);
+  animation: rise var(--duration-medium) var(--ease-entrance) both;
   animation-delay: calc(var(--i, 0) * 35ms);
-  transition: background var(--effects-dur) var(--effects), border-radius var(--spring-fast-dur) var(--spring-fast);
 }
-.day-row[data-enabled] {
-  background: var(--md-sys-color-surface-container-high);
-}
-.day-row[data-invalid] {
-  outline: 2px solid var(--md-sys-color-error);
-}
-.day-row__name {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 160px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.day-row__times {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  animation: pop var(--spring-fast-dur) var(--spring-fast) both;
-}
-.day-row__times md-outlined-select {
-  width: 112px;
-  --md-outlined-select-text-field-container-shape: var(--shape-s);
-}
-.dash {
-  color: var(--md-sys-color-on-surface-variant);
-}
-.day-row__count {
-  margin-left: 8px;
-  font-size: 0.8125rem;
-  color: var(--md-sys-color-on-surface-variant);
-  white-space: nowrap;
-}
-.day-row__off {
-  font-size: 0.875rem;
-  color: var(--md-sys-color-on-surface-variant);
-}
-.hint {
-  display: flex;
-  gap: 8px;
-  margin: 0;
-  font-size: 0.8125rem;
-  color: var(--md-sys-color-on-surface-variant);
-  --md-icon-size: 18px;
+.day-row:first-child {
+  border-top: 0;
 }
 
-/* Плашка сохранения выезжает снизу */
+/* Плашка несохранённых изменений */
 .savebar {
   position: fixed;
   left: 50%;
-  bottom: 24px;
-  z-index: 10;
+  bottom: var(--spacing-5);
+  z-index: 20;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  padding: 8px 8px 8px 24px;
-  border-radius: var(--shape-full);
-  background: var(--md-sys-color-inverse-surface);
-  color: var(--md-sys-color-inverse-on-surface);
-  box-shadow: 0 8px 32px color-mix(in srgb, var(--md-sys-color-shadow) 24%, transparent);
-  translate: -50% 160%;
-  scale: 0.9;
-  transition: translate var(--spring-default-dur) var(--spring-fast), scale var(--spring-default-dur) var(--spring-fast);
-  --md-text-button-label-text-color: var(--md-sys-color-inverse-primary);
-  --md-filled-button-container-height: 44px;
+  justify-content: center;
+  gap: var(--spacing-3);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--spacing-4));
+  padding: var(--spacing-2) var(--spacing-2) var(--spacing-2) var(--spacing-5);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--color-border);
+  background: var(--color-background-card);
+  color: var(--color-text-primary);
+  box-shadow: var(--shadow-high);
+  translate: -50% calc(100% + 40px);
+  opacity: 0;
+  transition:
+    translate var(--duration-medium) var(--ease-entrance),
+    opacity var(--duration-medium);
 }
 .savebar[data-visible] {
   translate: -50% 0;
-  scale: 1;
+  opacity: 1;
 }
-.savebar span {
-  margin-right: 8px;
-  font-size: 0.875rem;
-  white-space: nowrap;
-}
-.snackbar {
-  /* Только сообщает — клики проходят сквозь, к плашке сохранения под ним */
-  pointer-events: none;
-  position: fixed;
-  left: 50%;
-  bottom: 24px;
-  z-index: 11;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px 20px;
-  border-radius: var(--shape-l);
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  font-weight: 600;
-  translate: -50% 0;
-  animation: snack 2600ms var(--effects) both;
-}
-@keyframes snack {
-  0% {
-    opacity: 0;
-    translate: -50% 120%;
-    scale: 0.8;
-  }
-  12%,
-  85% {
-    opacity: 1;
-    translate: -50% 0;
-    scale: 1;
-  }
-  100% {
-    opacity: 0;
-    translate: -50% 40%;
-  }
-}
-
-@media (max-width: 839px) {
-  .schedule {
-    grid-template-columns: 1fr;
-  }
-  .stats {
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 8px;
-  }
-  .stat {
-    grid-template-columns: 1fr;
-    padding: 14px;
-  }
-  .stat__icon {
-    grid-row: auto;
-    width: 36px;
-    height: 36px;
-    margin-bottom: 8px;
-  }
-  .booking {
-    grid-template-columns: 64px 1fr auto;
-    align-items: start;
-    gap: 12px;
-    padding: 14px 8px 14px 16px;
-  }
-  .booking__actions {
-    margin: -4px 0;
-  }
-  /* Подтверждение отмены — две кнопки, им нужна целая строка */
-  .booking__actions:has(.confirm) {
-    grid-column: 1 / -1;
-    justify-self: end;
-    margin: 0;
-  }
-
-  .booking__start {
-    font-size: 1.25rem;
-  }
-  .savebar {
-    left: 16px;
-    right: 16px;
-    translate: 0 160%;
-  }
-  .savebar[data-visible] {
-    translate: 0 0;
-  }
-  .savebar span {
-    white-space: normal;
-  }
-}
-
-/* Плашка с ошибкой сохранения */
 .savebar[data-error] {
-  background: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
-  --md-text-button-label-text-color: var(--md-sys-color-on-error-container);
-  /* transform, а не translate: translate уже центрирует плашку (-50%), и тряска сбивала бы её */
-  animation: nudge 450ms var(--effects);
+  border-color: var(--color-border-error);
+  color: var(--color-text-error);
+  animation: nudge 420ms ease-out;
 }
 @keyframes nudge {
   20%,
   60% {
-    transform: translateX(-10px);
+    transform: translateX(-6px);
   }
   40%,
   80% {
-    transform: translateX(10px);
+    transform: translateX(6px);
   }
 }
 
-
-/* Узкие телефоны: шапка админки (логотип + бейдж + тема + выход) должна влезть в 360px */
-@media (max-width: 400px) {
-  .topbar--admin {
-    gap: 4px;
+@media (max-width: 720px) {
+  /* Сводка остаётся в одну строку: три компактные плитки без значков */
+  .stat {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    padding: var(--spacing-3) var(--spacing-2);
+    text-align: center;
   }
-  .topbar--admin .topbar__actions {
-    gap: 0;
+  .stat__icon {
+    display: none;
   }
-  .brand__suffix {
-    padding: 2px 7px;
-    font-size: 0.625rem;
+  .stat__value {
+    font-size: var(--font-size-2xl);
   }
-  .topbar--admin .brand {
-    gap: 8px;
-    font-size: 1rem;
-    font-variation-settings: 'wdth' 100;
+  .toolbar > :first-child {
+    flex-basis: 100%;
   }
-  .topbar--admin .brand__mark {
-    width: 36px;
-    height: 36px;
+  .booking {
+    grid-template-columns: 64px minmax(0, 1fr);
+    gap: var(--spacing-3);
+    padding: var(--spacing-4);
   }
-}
-
-/* ---------- Заявка в медиастудию: карточка, итоги, печать ---------- */
-.booking__who {
-  margin-top: 2px;
-  font-size: 0.875rem;
-  color: var(--md-sys-color-on-surface-variant);
-  overflow-wrap: anywhere;
-}
-.booking__task {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  margin-top: 6px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-  --md-icon-size: 18px;
-}
-.booking__task md-icon {
-  flex: none;
-  margin-top: 1px;
-  color: var(--md-sys-color-primary);
-}
-.booking__toggle {
-  margin: 4px 0 -8px -12px;
-}
-.status[data-status='delivered'] {
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
-}
-
-.application {
-  grid-column: 1 / -1;
-  display: grid;
-  gap: 16px;
-  padding-top: 4px;
-  animation: rise var(--spring-fast-dur) var(--spring-fast) both;
-}
-.application__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: 12px;
-  margin: 0;
-}
-.application__row {
-  min-width: 0;
-  padding: 12px 14px;
-  border-radius: var(--shape-s);
-  background: var(--md-sys-color-surface-container-high);
-}
-.application__row dt {
-  margin-bottom: 4px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--md-sys-color-on-surface-variant);
-}
-.application__row dd {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-.muted {
-  color: var(--md-sys-color-outline);
-}
-
-.lab {
-  display: grid;
-  gap: 12px;
-  padding: 16px;
-  border-radius: var(--shape-m);
-  border: 1px dashed var(--md-sys-color-outline-variant);
-}
-.lab__title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0;
-  font-size: 0.9375rem;
-  --md-icon-size: 20px;
-}
-.lab__title md-icon {
-  color: var(--md-sys-color-primary);
-}
-.lab__fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-}
-.lab__fields md-outlined-text-field {
-  width: 100%;
-}
-.lab__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-}
-.lab__message {
-  margin-right: auto;
-  font-size: 0.875rem;
-  color: var(--md-sys-color-error);
-}
-.lab__message[data-ok] {
-  color: var(--md-sys-color-primary);
+  .booking__start {
+    font-size: var(--font-size-xl);
+  }
+  .booking__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+  .savebar {
+    border-radius: var(--radius-container);
+    padding: var(--spacing-3) var(--spacing-4);
+  }
 }
 
 /* Печатный бланк: на экране не виден, при печати — только он */

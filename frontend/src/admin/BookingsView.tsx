@@ -1,24 +1,51 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { createPortal } from 'react-dom'
+import { useCallback, useEffect, useMemo, useState, type ComponentType, type CSSProperties, type SVGProps } from 'react'
+import { Badge } from '@astryxdesign/core/Badge'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { Card } from '@astryxdesign/core/Card'
+import { Center } from '@astryxdesign/core/Center'
+import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Heading } from '@astryxdesign/core/Heading'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
+import { Spinner } from '@astryxdesign/core/Spinner'
+import { Switch } from '@astryxdesign/core/Switch'
+import { Text } from '@astryxdesign/core/Text'
+import { useToast } from '@astryxdesign/core/Toast'
+import { VStack } from '@astryxdesign/core/VStack'
+import {
+  CalendarDays,
+  CalendarRange,
+  CalendarX2,
+  CalendarClock,
+  ChevronDown,
+  ChevronUp,
+  Clapperboard,
+  Mail,
+  Phone,
+  RefreshCw,
+  Undo2,
+} from 'lucide-react'
 import { adminApi, api, type AdminBooking, type BookingStatus } from '../api'
 import { ApplicationDetails } from './ApplicationDetails'
 import { addDays, dateIn, formatLongDate, formatTime, plural } from '../dates'
 import { useCountUp } from '../hooks'
-import { Switch } from '../components/Switch'
 
 type Filter = 'upcoming' | 'today' | 'week' | 'past'
 
 const FILTERS: { id: Filter; label: string }[] = [
-  { id: 'upcoming', label: 'Предстоящие' },
+  { id: 'upcoming', label: 'Будущие' },
   { id: 'today', label: 'Сегодня' },
   { id: 'week', label: '7 дней' },
-  { id: 'past', label: 'Прошедшие' },
+  { id: 'past', label: 'Архив' },
 ]
 
-const STATUS_LABEL: Record<string, string> = {
-  confirmed: 'Подтверждена',
-  pending: 'Ожидает',
-  cancelled: 'Отменена',
+const STATUS: Record<string, { label: string; variant: 'success' | 'warning' | 'neutral' }> = {
+  confirmed: { label: 'Подтверждена', variant: 'success' },
+  pending: { label: 'Ожидает', variant: 'warning' },
+  cancelled: { label: 'Отменена', variant: 'neutral' },
 }
 
 const PAST_DAYS = 30
@@ -31,15 +58,9 @@ export function BookingsView({ onError }: { onError: (e: unknown) => void }) {
   const [loading, setLoading] = useState(false)
   const [filter, setFilter] = useState<Filter>('upcoming')
   const [showCancelled, setShowCancelled] = useState(false)
-  // Ошибка действия над записью (например, «время уже занято» при возврате) — всплывашкой внизу,
+  // Ошибка действия над записью (например, «время уже занято» при возврате) — всплывашкой,
   // чтобы её было видно в длинном списке
-  const [actionError, setActionError] = useState<{ text: string; n: number } | null>(null)
-
-  useEffect(() => {
-    if (!actionError) return
-    const t = setTimeout(() => setActionError(null), 4500)
-    return () => clearTimeout(t)
-  }, [actionError])
+  const toast = useToast()
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -62,13 +83,12 @@ export function BookingsView({ onError }: { onError: (e: unknown) => void }) {
   }, [load])
 
   async function setStatus(b: AdminBooking, status: BookingStatus) {
-    setActionError(null)
     try {
       const updated = await adminApi.setStatus(b.id, status)
       setItems((list) => list?.map((x) => (x.id === b.id ? updated : x)) ?? null)
     } catch (e) {
       onError(e)
-      setActionError({ text: (e as Error).message, n: Date.now() })
+      toast({ body: (e as Error).message, type: 'error' })
     }
   }
 
@@ -103,68 +123,57 @@ export function BookingsView({ onError }: { onError: (e: unknown) => void }) {
 
   return (
     <>
-      <section className="stats">
-        <Stat label="Сегодня" value={stats.today} icon="today" />
-        <Stat label="За 7 дней" value={stats.week} icon="date_range" />
-        <Stat label="Предстоящих" value={stats.upcoming} icon="event_upcoming" />
-      </section>
+      <ul className="stats">
+        <Stat label="Сегодня" value={stats.today} icon={CalendarDays} />
+        <Stat label="За 7 дней" value={stats.week} icon={CalendarRange} />
+        <Stat label="Предстоящих" value={stats.upcoming} icon={CalendarClock} />
+      </ul>
 
-      <div className="toolbar">
-        <div className="chips" role="group" aria-label="Период">
+      <HStack gap={3} vAlign="center" wrap="wrap" className="toolbar">
+        <SegmentedControl label="Период" value={filter} onChange={(v) => setFilter(v as Filter)} layout="fill" size="sm">
           {FILTERS.map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              aria-pressed={filter === f.id}
-              className="chip"
-              data-selected={filter === f.id || undefined}
-              onClick={() => setFilter(f.id)}
-            >
-              {filter === f.id && <md-icon aria-hidden>check</md-icon>}
-              {f.label}
-            </button>
+            <SegmentedControlItem key={f.id} value={f.id} label={f.label} />
           ))}
-        </div>
-        <label className="switch-label">
-          <Switch checked={showCancelled} label="Показывать отменённые" onChange={setShowCancelled} />
-          Отменённые
-        </label>
-        <md-icon-button aria-label="Обновить" onClick={load} data-spinning={loading || undefined} className="refresh">
-          <md-icon aria-hidden>refresh</md-icon>
-        </md-icon-button>
-      </div>
+        </SegmentedControl>
+        <HStack gap={2} vAlign="center" className="toolbar__end">
+          <Switch label="Отменённые" value={showCancelled} onChange={setShowCancelled} />
+          <IconButton
+            label="Обновить"
+            tooltip="Обновить"
+            variant="ghost"
+            icon={<Icon icon={RefreshCw} />}
+            isLoading={loading}
+            onClick={load}
+          />
+        </HStack>
+      </HStack>
 
-      {error && (
-        <div className="banner" role="alert">
-          <md-icon aria-hidden>error</md-icon>
-          <span>{error}</span>
-        </div>
-      )}
+      {error && <Banner status="error" title={error} />}
 
       {items === null ? (
-        <div className="card card--center">
-          <md-circular-progress indeterminate />
-        </div>
+        <Center minHeight={240}>
+          <Spinner size="xl" aria-label="Загружаем записи" />
+        </Center>
       ) : groups.size === 0 ? (
-        <div className="card empty empty--admin">
-          <div className="empty__shape" aria-hidden>
-            <md-icon aria-hidden>event_busy</md-icon>
-          </div>
-          <p className="empty__title">Записей нет</p>
-          <p className="empty__text">
-            {filter === 'past' ? `За последние ${PAST_DAYS} дней пусто.` : 'Как только кто-то запишется, запись появится здесь.'}
-          </p>
-        </div>
+        <Card padding={8} elevation="low" className="panel">
+          <EmptyState
+            icon={<Icon icon={CalendarX2} size="lg" />}
+            title="Записей нет"
+            description={
+              filter === 'past' ? `За последние ${PAST_DAYS} дней пусто.` : 'Как только кто-то запишется, запись появится здесь.'
+            }
+          />
+        </Card>
       ) : (
-        <div className="day-groups" key={`${filter}-${showCancelled}`}>
+        <VStack gap={6} key={`${filter}-${showCancelled}`}>
           {groupList.map(([day, list], gi) => (
-            <section key={day} className="day-group" style={{ '--i': gi } as CSSProperties}>
-              <h2 className="day-group__title">
-                {day === today ? `Сегодня, ${formatLongDate(day).toLowerCase()}` : formatLongDate(day)}
-                <span className="day-group__count">
-                  {list.length} {plural(list.length, 'запись', 'записи', 'записей')}
-                </span>
-              </h2>
+            <VStack as="section" gap={3} key={day} className="day-group" style={{ '--i': gi } as CSSProperties}>
+              <HStack gap={2} vAlign="center" wrap="wrap">
+                <Heading level={2}>
+                  {day === today ? `Сегодня, ${formatLongDate(day).toLowerCase()}` : formatLongDate(day)}
+                </Heading>
+                <Badge label={`${list.length} ${plural(list.length, 'запись', 'записи', 'записей')}`} />
+              </HStack>
               <ul className="booking-list">
                 {list.map((b, i) => (
                   <BookingRow
@@ -178,33 +187,26 @@ export function BookingsView({ onError }: { onError: (e: unknown) => void }) {
                   />
                 ))}
               </ul>
-            </section>
+            </VStack>
           ))}
-        </div>
+        </VStack>
       )}
-
-      {actionError &&
-        createPortal(
-          <div className="snackbar snackbar--error" key={actionError.n} role="alert">
-            <md-icon aria-hidden>error</md-icon>
-            {actionError.text}
-          </div>,
-          document.body,
-        )}
     </>
   )
 }
 
-function Stat({ label, value, icon }: { label: string; value: number; icon: string }) {
+function Stat({ label, value, icon }: { label: string; value: number; icon: ComponentType<SVGProps<SVGSVGElement>> }) {
   const shown = useCountUp(value)
   return (
-    <div className="stat">
+    <li className="stat">
       <span className="stat__icon" aria-hidden>
-        <md-icon aria-hidden>{icon}</md-icon>
+        <Icon icon={icon} />
       </span>
       <span className="stat__value">{shown}</span>
-      <span className="stat__label">{label}</span>
-    </div>
+      <Text type="supporting" color="secondary">
+        {label}
+      </Text>
+    </li>
   )
 }
 
@@ -229,6 +231,7 @@ function BookingRow({
   const cancelled = b.status === 'cancelled'
   const delivered = Boolean(b.actual_delivery)
   const who = [b.position, b.department].filter(Boolean).join(' · ')
+  const status = STATUS[b.status] ?? { label: b.status, variant: 'neutral' as const }
 
   async function change(s: BookingStatus) {
     setBusy(true)
@@ -239,66 +242,81 @@ function BookingRow({
 
   return (
     <li className="booking" data-status={b.status} data-open={open || undefined} style={{ '--i': index } as CSSProperties}>
-      <div className="booking__time">
+      <VStack gap={0.5} className="booking__time">
         <span className="booking__start">{formatTime(b.start, tz)}</span>
-        <span className="booking__end">до {formatTime(b.end, tz)}</span>
-      </div>
-      <div className="booking__body">
-        <div className="booking__name">
-          {b.name}
-          <span className="status" data-status={b.status}>
-            {STATUS_LABEL[b.status] ?? b.status}
-          </span>
-          {delivered && !cancelled && (
-            <span className="status" data-status="delivered">
-              Сдано
-            </span>
-          )}
-        </div>
-        {who && <div className="booking__who">{who}</div>}
-        {b.task && (
-          <div className="booking__task">
-            <md-icon aria-hidden>movie</md-icon>
-            {b.task}
-          </div>
+        <Text type="supporting" color="secondary">
+          до {formatTime(b.end, tz)}
+        </Text>
+      </VStack>
+      <VStack gap={1.5} hAlign="start" className="booking__body">
+        <HStack gap={2} vAlign="center" wrap="wrap">
+          <Text weight="semibold" size="lg">
+            {b.name}
+          </Text>
+          <Badge label={status.label} variant={status.variant} />
+          {delivered && !cancelled && <Badge label="Сдано" variant="info" />}
+        </HStack>
+        {who && (
+          <Text type="supporting" color="secondary">
+            {who}
+          </Text>
         )}
-        <div className="booking__contacts">
+        {b.task && (
+          <HStack gap={1.5} vAlign="center">
+            <Icon icon={Clapperboard} size="sm" color="accent" />
+            <Text weight="medium">{b.task}</Text>
+          </HStack>
+        )}
+        <HStack gap={3} wrap="wrap" className="booking__contacts">
           <a href={`tel:${b.phone.replace(/[^\d+]/g, '')}`}>
-            <md-icon aria-hidden>call</md-icon>
+            <Icon icon={Phone} size="sm" />
             {b.phone}
           </a>
           {b.email && (
             <a href={`mailto:${b.email}`}>
-              <md-icon aria-hidden>mail</md-icon>
+              <Icon icon={Mail} size="sm" />
               {b.email}
             </a>
           )}
-        </div>
-        {b.comment && <p className="booking__comment">{b.comment}</p>}
-        <md-text-button className="booking__toggle" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <md-icon aria-hidden slot="icon">{open ? 'expand_less' : 'expand_more'}</md-icon>
-          {open ? 'Свернуть' : 'Заявка и итоги'}
-        </md-text-button>
-      </div>
-      <div className="booking__actions">
-        {cancelled ? (
-          <md-text-button disabled={busy} onClick={() => change('confirmed')}>
-            <md-icon aria-hidden slot="icon">undo</md-icon>
-            Вернуть
-          </md-text-button>
-        ) : confirming ? (
-          <div className="confirm">
-            <md-text-button onClick={() => setConfirming(false)}>Не отменять</md-text-button>
-            <md-filled-button className="danger" disabled={busy} onClick={() => change('cancelled')}>
-              Отменить запись
-            </md-filled-button>
-          </div>
-        ) : (
-          <md-icon-button aria-label="Отменить запись" onClick={() => setConfirming(true)}>
-            <md-icon aria-hidden>event_busy</md-icon>
-          </md-icon-button>
+        </HStack>
+        {b.comment && (
+          <Text as="p" color="secondary">
+            {b.comment}
+          </Text>
         )}
-      </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          label={open ? 'Свернуть' : 'Заявка и итоги'}
+          icon={<Icon icon={open ? ChevronUp : ChevronDown} />}
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+        />
+      </VStack>
+      <HStack gap={2} vAlign="start" hAlign="end" className="booking__actions">
+        {cancelled ? (
+          <Button
+            variant="ghost"
+            label="Вернуть"
+            icon={<Icon icon={Undo2} />}
+            isLoading={busy}
+            onClick={() => change('confirmed')}
+          />
+        ) : confirming ? (
+          <>
+            <Button variant="ghost" label="Не отменять" onClick={() => setConfirming(false)} />
+            <Button variant="destructive" label="Отменить запись" isLoading={busy} onClick={() => change('cancelled')} />
+          </>
+        ) : (
+          <IconButton
+            label="Отменить запись"
+            tooltip="Отменить запись"
+            variant="ghost"
+            icon={<Icon icon={CalendarX2} />}
+            onClick={() => setConfirming(true)}
+          />
+        )}
+      </HStack>
       {open && <ApplicationDetails b={b} tz={tz} onSaved={onSaved} onError={onError} />}
     </li>
   )

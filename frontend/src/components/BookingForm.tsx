@@ -1,31 +1,22 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Banner } from '@astryxdesign/core/Banner'
+import { Button } from '@astryxdesign/core/Button'
+import { DateTimeInput } from '@astryxdesign/core/DateTimeInput'
+import { Heading } from '@astryxdesign/core/Heading'
+import { HStack } from '@astryxdesign/core/HStack'
+import { Icon } from '@astryxdesign/core/Icon'
+import { IconButton } from '@astryxdesign/core/IconButton'
+import { Text } from '@astryxdesign/core/Text'
+import { TextArea } from '@astryxdesign/core/TextArea'
+import { TextInput } from '@astryxdesign/core/TextInput'
+import { VStack } from '@astryxdesign/core/VStack'
+import { ArrowLeft, BriefcaseBusiness, Building2, Clapperboard, Mail, Phone, Send, Timer, User } from 'lucide-react'
 import type { BookingRequest } from '../api'
+import { isoDateTime } from '../dates'
 
-/** Поля заявки в медиастудию (по бланку). «Дата и время съёмок» — выбранное окно. */
-type Field =
-  | 'name'
-  | 'department'
-  | 'position'
-  | 'phone'
-  | 'email'
-  | 'task'
-  | 'description'
-  | 'goal'
-  | 'planned_duration'
-  | 'desired_delivery'
-export type Contact = Record<Field, string>
-export const EMPTY_CONTACT: Contact = {
-  name: '',
-  department: '',
-  position: '',
-  phone: '',
-  email: '',
-  task: '',
-  description: '',
-  goal: '',
-  planned_duration: '',
-  desired_delivery: '',
-}
+import { type Contact } from '../contact'
+
+type Field = keyof Contact
 
 interface Props {
   values: Contact
@@ -74,36 +65,37 @@ function validate(v: Contact, shootLocal: string) {
   return e
 }
 
-const valueOf = (e: { target: EventTarget }) => (e.target as HTMLInputElement).value
-
-export function BookingForm({ values, onChange: setValues, summary, shootLocal, submitting, error, onBack, onSubmit }: Props) {
+export function BookingForm({
+  values,
+  onChange: setValues,
+  summary,
+  shootLocal,
+  submitting,
+  error,
+  onBack,
+  onSubmit,
+}: Props) {
   const [touched, setTouched] = useState(false)
   const errors = touched ? validate(values, shootLocal) : {}
   const formRef = useRef<HTMLFormElement>(null)
 
   // Фокус в первое поле: после клика по времени кнопка исчезает, и фокус иначе теряется
   useEffect(() => {
-    const t = setTimeout(() => formRef.current?.querySelector<HTMLElement>('md-outlined-text-field')?.focus(), 350)
+    const t = setTimeout(() => formRef.current?.querySelector<HTMLElement>('input')?.focus(), 350)
     return () => clearTimeout(t)
   }, [])
 
-  const bind = (f: Field) => ({
-    'data-field': f,
-    value: values[f],
-    error: Boolean(errors[f]),
-    errorText: errors[f] ?? '',
-    onInput: (e: { target: EventTarget }) => setValues((v) => ({ ...v, [f]: valueOf(e) })),
-  })
+  const set = (f: Field) => (v: string) => setValues((prev) => ({ ...prev, [f]: v }))
+  const status = (f: Field) => (errors[f] ? { type: 'error' as const, message: errors[f] } : undefined)
+  const text = (f: Field) => ({ value: values[f], onChange: set(f), status: status(f) })
 
-  function submit(e: FormEvent | KeyboardEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault()
     if (submitting) return
     setTouched(true)
-    const bad = Object.keys(validate(values, shootLocal))
-    if (bad.length) {
+    if (Object.keys(validate(values, shootLocal)).length) {
       // Первое по порядку на экране поле с ошибкой
-      const fields = [...(formRef.current?.querySelectorAll<HTMLElement>('[data-field]') ?? [])]
-      fields.find((el) => bad.includes(el.dataset.field!))?.focus()
+      requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus())
       return
     }
     const t = (f: Field) => values[f].trim()
@@ -122,99 +114,98 @@ export function BookingForm({ values, onChange: setValues, summary, shootLocal, 
   }
 
   return (
-    <form
-      className="form"
-      onSubmit={submit}
-      noValidate
-      ref={formRef}
-      onKeyDown={(e) => {
-        // Поля M3 сами не отправляют форму по Enter; в многострочных полях Enter — перенос строки
-        const field = (e.target as HTMLElement).closest('md-outlined-text-field') as HTMLElement & { type?: string }
-        if (e.key === 'Enter' && field && field.type !== 'textarea') submit(e)
-      }}
-    >
-      <header className="pane-head pane-head--row">
-        <md-icon-button type="button" aria-label="Назад к выбору времени" onClick={onBack}>
-          <md-icon aria-hidden>arrow_back</md-icon>
-        </md-icon-button>
-        <div>
-          <p className="pane-head__eyebrow">Дата и время съёмок</p>
-          <h2 className="pane-head__title">{summary}</h2>
-        </div>
-      </header>
+    <form className="form" onSubmit={submit} noValidate ref={formRef}>
+      <VStack gap={4}>
+        <HStack gap={2} vAlign="center">
+          <IconButton
+            label="Назад к выбору времени"
+            variant="ghost"
+            icon={<Icon icon={ArrowLeft} />}
+            onClick={onBack}
+          />
+          <VStack gap={0.5}>
+            <Text type="supporting" color="secondary">
+              Дата и время съёмок
+            </Text>
+            <Heading level={2}>{summary}</Heading>
+          </VStack>
+        </HStack>
 
-      <h3 className="form__section">Сведения о заказчике</h3>
-      <md-outlined-text-field label="ФИО" autocomplete="name" required {...bind('name')}>
-        <md-icon aria-hidden slot="leading-icon">person</md-icon>
-      </md-outlined-text-field>
-      <md-outlined-text-field label="Подразделение" autocomplete="organization" required {...bind('department')}>
-        <md-icon aria-hidden slot="leading-icon">apartment</md-icon>
-      </md-outlined-text-field>
-      <md-outlined-text-field label="Должность" autocomplete="organization-title" required {...bind('position')}>
-        <md-icon aria-hidden slot="leading-icon">badge</md-icon>
-      </md-outlined-text-field>
-      <md-outlined-text-field
-        label="Телефон"
-        type="tel"
-        autocomplete="tel"
-        placeholder="+7 999 123-45-67"
-        supportingText="Для связи по заявке"
-        required
-        {...bind('phone')}
-      >
-        <md-icon aria-hidden slot="leading-icon">call</md-icon>
-      </md-outlined-text-field>
-      <md-outlined-text-field
-        label="Email"
-        type="email"
-        autocomplete="email"
-        supportingText="Необязательно"
-        {...bind('email')}
-      >
-        <md-icon aria-hidden slot="leading-icon">mail</md-icon>
-      </md-outlined-text-field>
+        <Heading level={3}>Сведения о заказчике</Heading>
+        <TextInput label="ФИО" autoComplete="name" isRequired startIcon={User} {...text('name')} />
+        <TextInput
+          label="Подразделение"
+          autoComplete="organization"
+          isRequired
+          startIcon={Building2}
+          {...text('department')}
+        />
+        <TextInput
+          label="Должность"
+          autoComplete="organization-title"
+          isRequired
+          startIcon={BriefcaseBusiness}
+          {...text('position')}
+        />
+        <TextInput
+          label="Телефон"
+          type="tel"
+          autoComplete="tel"
+          placeholder="+7 999 123-45-67"
+          description="Для связи по заявке"
+          isRequired
+          startIcon={Phone}
+          {...text('phone')}
+        />
+        <TextInput label="Email" type="email" autoComplete="email" isOptional startIcon={Mail} {...text('email')} />
 
-      <h3 className="form__section">Заявка</h3>
-      <md-outlined-text-field label="Задание" placeholder="Например, видеоролик ко дню открытых дверей" required {...bind('task')}>
-        <md-icon aria-hidden slot="leading-icon">movie</md-icon>
-      </md-outlined-text-field>
-      <md-outlined-text-field label="Описание задания" type="textarea" rows={4} required {...bind('description')} />
-      <md-outlined-text-field label="Цель (польза для вуза)" type="textarea" rows={3} required {...bind('goal')} />
-      <md-outlined-text-field
-        label="Планируемый хронометраж"
-        placeholder="Например, 3 минуты"
-        supportingText="Необязательно"
-        {...bind('planned_duration')}
-      >
-        <md-icon aria-hidden slot="leading-icon">timer</md-icon>
-      </md-outlined-text-field>
-      <md-outlined-text-field
-        label="Желаемая дата и время сдачи"
-        type="datetime-local"
-        min={shootLocal}
-        supportingText="Необязательно"
-        {...bind('desired_delivery')}
-      />
+        <Heading level={3}>Заявка</Heading>
+        <TextInput
+          label="Задание"
+          placeholder="Например, видеоролик ко дню открытых дверей"
+          isRequired
+          startIcon={Clapperboard}
+          {...text('task')}
+        />
+        <TextArea label="Описание задания" rows={4} isRequired {...text('description')} />
+        <TextArea label="Цель (польза для вуза)" rows={3} isRequired {...text('goal')} />
+        <TextInput
+          label="Планируемый хронометраж"
+          placeholder="Например, 3 минуты"
+          isOptional
+          startIcon={Timer}
+          {...text('planned_duration')}
+        />
+        <DateTimeInput
+          label="Желаемая дата и время сдачи"
+          isOptional
+          hasClear
+          hourFormat="24h"
+          weekStartsOn="mon"
+          min={isoDateTime(shootLocal)}
+          placeholder="Дата"
+          timePlaceholder="Время"
+          value={isoDateTime(values.desired_delivery)}
+          onChange={(v) => set('desired_delivery')(v ?? '')}
+          status={status('desired_delivery')}
+        />
 
-      {error && (
-        <div className="banner" role="alert">
-          <md-icon aria-hidden>error</md-icon>
-          <span>{error}</span>
-        </div>
-      )}
+        {error && <Banner status="error" title={error} />}
 
-      <p className="consent">
-        Нажимая «Отправить заявку», вы соглашаетесь на обработку персональных данных для связи по заявке.
-      </p>
+        <Text as="p" type="supporting" color="secondary">
+          Нажимая «Отправить заявку», вы соглашаетесь на обработку персональных данных для связи по заявке.
+        </Text>
 
-      <md-filled-button type="submit" className="submit" disabled={submitting}>
-        {submitting ? (
-          <md-circular-progress slot="icon" indeterminate />
-        ) : (
-          <md-icon aria-hidden slot="icon">send</md-icon>
-        )}
-        {submitting ? 'Отправляем…' : 'Отправить заявку'}
-      </md-filled-button>
+        <Button
+          type="submit"
+          variant="primary"
+          size="lg"
+          width="100%"
+          label={submitting ? 'Отправляем…' : 'Отправить заявку'}
+          icon={<Icon icon={Send} />}
+          isLoading={submitting}
+        />
+      </VStack>
     </form>
   )
 }
