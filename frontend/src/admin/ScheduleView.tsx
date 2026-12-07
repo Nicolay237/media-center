@@ -120,7 +120,7 @@ export function ScheduleView({ onError, onDirty }: { onError: (e: unknown) => vo
               <Heading level={2}>Рабочие часы</Heading>
               <Text color="secondary">Клиенты видят свободные окна только в эти часы</Text>
             </VStack>
-            <VStack gap={0} hAlign="end" className="weekly">
+            <VStack gap={0} hAlign="start" className="weekly">
               <span className="weekly__value" aria-hidden>
                 {weeklyShown}
               </span>
