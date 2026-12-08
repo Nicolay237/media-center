@@ -1,7 +1,8 @@
+import logo from '../assets/logo.webp'
 import type { MouseEvent } from 'react'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { Icon } from '@astryxdesign/core/Icon'
-import { Leaf, Moon, Sun } from 'lucide-react'
+import { Moon, Sun } from 'lucide-react'
 import { setTheme, useThemeMode } from '../theme'
 
 /** Мягкие «плавающие» пятна на фоне — живой фон без отвлечения */
@@ -18,9 +19,7 @@ export function Backdrop() {
 export function Brand({ suffix }: { suffix?: string }) {
   return (
     <a className="brand" href="/">
-      <span className="brand__mark" aria-hidden>
-        <Icon icon={Leaf} size="md" />
-      </span>
+      <img className="brand__mark" src={logo} alt="" width={52} height={52} />
       Медиа-центр
       {suffix && <span className="brand__suffix">{suffix}</span>}
     </a>

@@ -131,13 +131,11 @@ body {
   outline-offset: 4px;
 }
 .brand__mark {
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
+  display: block;
+  width: 52px;
+  height: 52px;
   border-radius: var(--radius-full);
-  background: var(--color-accent);
-  color: var(--color-on-accent);
+  object-fit: cover;
 }
 .brand__suffix {
   color: var(--color-text-secondary);
@@ -576,8 +574,8 @@ body {
     padding: var(--spacing-4);
   }
   .brand__mark {
-    width: 34px;
-    height: 34px;
+    width: 36px;
+    height: 36px;
   }
 }
 
