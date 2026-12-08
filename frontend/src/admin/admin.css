@@ -177,6 +177,83 @@
   border-top: 0;
 }
 
+/* Перерывы внутри дня */
+.day-row__breaks {
+  flex: 1 1 100%;
+  min-width: 0;
+  padding-inline-start: var(--spacing-4);
+}
+.break-row__label {
+  min-width: 72px;
+}
+.affected {
+  margin: var(--spacing-2) 0 0;
+  padding-inline-start: var(--spacing-5);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Особые дни ---------- */
+.exceptions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--spacing-6);
+  align-items: start;
+}
+.exceptions__editor {
+  min-width: 0;
+}
+.exceptions__form {
+  animation: pane-in var(--duration-medium) var(--ease-entrance) both;
+}
+.day[data-closed]:not([data-selected]) {
+  background: var(--color-error-muted);
+  color: var(--color-text-error);
+}
+.day__dot--blocked,
+.legend-dot--blocked {
+  background: var(--color-text-error);
+}
+.day[data-selected] .day__dot--blocked {
+  background: var(--color-on-accent);
+}
+.legend-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-full);
+  background: var(--color-error-muted);
+  box-shadow: inset 0 0 0 1px var(--color-border-error);
+}
+@media (max-width: 839px) {
+  .exceptions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- Новости ---------- */
+.news-admin__until {
+  max-width: 280px;
+}
+.news-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.news-item[data-hidden] {
+  opacity: 0.65;
+}
+.news-item__head {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.news-item__body {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* Плашка несохранённых изменений */
 .savebar {
   position: fixed;
@@ -219,6 +296,17 @@
   40%,
   80% {
     transform: translateX(6px);
+  }
+}
+
+@media (max-width: 480px) {
+  /* Три раздела на узком телефоне помещаются только без значков */
+  .admin-tabs svg {
+    display: none;
+  }
+  .admin-tabs .astryx-segmented-control-item {
+    padding-inline: var(--spacing-2);
+    font-size: var(--font-size-sm);
   }
 }
 

@@ -26,6 +26,9 @@ const MONTHS_GEN = [
   'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
 ]
 
+/** «января», «февраля»… */
+export const monthGen = (m: number) => MONTHS_GEN[m]
+
 export function formatLongDate(s: string) {
   const { y, m, d } = parseYmd(s)
   const text = new Intl.DateTimeFormat('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }).format(

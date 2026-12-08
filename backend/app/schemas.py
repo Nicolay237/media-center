@@ -4,6 +4,9 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from .config import settings
+from .schedule import TimeRange, check_no_overlap
+
 
 # Сколько окон подряд можно занять одной заявкой
 MAX_BOOKING_SLOTS = 8
@@ -28,6 +31,7 @@ class DayOut(BaseModel):
     date: date
     slots: list[SlotOut]
     free_count: int
+    note: str | None = None
 
 
 class AvailabilityOut(BaseModel):
@@ -183,6 +187,100 @@ class BookingPatch(BaseModel):
         if v is not None and v.tzinfo is not None:
             raise ValueError("Укажите время без часового пояса")
         return v.replace(second=0, microsecond=0) if v else v
+
+
+# ---------- Новости и особые дни ----------
+
+
+class NewsIn(BaseModel):
+    title: str = Field(min_length=1, max_length=150)
+    body: str = Field(min_length=1, max_length=3000)
+    visible_until: date | None = None
+
+    @field_validator("title", "body", mode="before")
+    @classmethod
+    def strip(cls, v):
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("title")
+    @classmethod
+    def no_control_chars(cls, v: str):
+        if CONTROL_CHARS.search(v):
+            raise ValueError("Недопустимые символы")
+        return v
+
+    @field_validator("body")
+    @classmethod
+    def no_control_chars_multiline(cls, v: str):
+        if CONTROL_CHARS.search(v):
+            raise ValueError("Недопустимые символы")
+        return v
+
+    @field_validator("visible_until")
+    @classmethod
+    def sane_year(cls, v: date | None):
+        if v is not None and not 2000 <= v.year <= 2100:
+            raise ValueError("Некорректная дата")
+        return v
+
+
+class NewsOut(BaseModel):
+    id: int
+    title: str
+    body: str
+    created_at: AwareDatetime
+    visible_until: date | None
+
+
+def news_out(n) -> NewsOut:
+    # В БД created_at хранится как наивное UTC-время
+    created = n.created_at.replace(tzinfo=UTC) if n.created_at.tzinfo is None else n.created_at
+    created = created.astimezone(settings.tz)
+    return NewsOut(id=n.id, title=n.title, body=n.body, created_at=created, visible_until=n.visible_until)
+
+
+class ExceptionIn(BaseModel):
+    closed: bool = False
+    blocks: list[TimeRange] = Field(default_factory=list, max_length=10)
+    note: str | None = Field(default=None, max_length=200)
+    # Объявление, которое создаётся новостью вместе с исключением
+    announce: NewsIn | None = None
+
+    @field_validator("note", mode="before")
+    @classmethod
+    def strip_note(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            return v or None
+        return v
+
+    @field_validator("note")
+    @classmethod
+    def note_no_control_chars(cls, v):
+        if v is not None and CONTROL_CHARS.search(v):
+            raise ValueError("Недопустимые символы")
+        return v
+
+    @field_validator("blocks")
+    @classmethod
+    def blocks_no_overlap(cls, v: list[TimeRange]):
+        check_no_overlap(v)
+        return v
+
+
+class ExceptionOut(BaseModel):
+    date: date
+    closed: bool
+    blocks: list[TimeRange]
+    note: str | None
+
+
+class AffectedOut(BaseModel):
+    id: int
+    start: datetime
+    end: datetime
+    name: str
+    phone: str
 
 
 # Прежнее имя — для совместимости

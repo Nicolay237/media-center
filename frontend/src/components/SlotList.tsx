@@ -45,6 +45,16 @@ export function SlotList({ day, timezone, selected, nothingFree, onSelect }: Pro
 
   const free = day.slots.filter((s) => s.available)
 
+  if (!day.slots.length && day.note) {
+    return (
+      <EmptyState
+        icon={<Icon icon={CalendarDays} size="lg" />}
+        title={formatLongDate(day.date)}
+        description={day.note}
+      />
+    )
+  }
+
   return (
     <VStack as="section" gap={5} aria-label="Выбор времени">
       <VStack gap={1}>

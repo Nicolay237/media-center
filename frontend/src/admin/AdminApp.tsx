@@ -5,15 +5,16 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { IconButton } from '@astryxdesign/core/IconButton'
 import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl'
 import { VStack } from '@astryxdesign/core/VStack'
-import { CalendarClock, ClipboardList, LogOut } from 'lucide-react'
+import { CalendarClock, ClipboardList, LogOut, Newspaper } from 'lucide-react'
 import { adminToken, ApiError } from '../api'
 import { Backdrop, Brand, ThemeToggle } from '../components/Backdrop'
 import { BookingsView } from './BookingsView'
 import { Login } from './Login'
+import { NewsView } from './NewsView'
 import { ScheduleView } from './ScheduleView'
 import './admin.css'
 
-type Tab = 'bookings' | 'schedule'
+type Tab = 'bookings' | 'schedule' | 'news'
 
 export default function AdminApp() {
   const [token, setToken] = useState(adminToken.get())
@@ -58,8 +59,20 @@ export default function AdminApp() {
           <ThemeToggle />
           {token && (
             <>
-              <Button label="Выйти" variant="ghost" icon={<Icon icon={LogOut} />} onClick={logout} className="hide-sm" />
-              <IconButton label="Выйти" variant="ghost" icon={<Icon icon={LogOut} />} onClick={logout} className="show-sm" />
+              <Button
+                label="Выйти"
+                variant="ghost"
+                icon={<Icon icon={LogOut} />}
+                onClick={logout}
+                className="hide-sm"
+              />
+              <IconButton
+                label="Выйти"
+                variant="ghost"
+                icon={<Icon icon={LogOut} />}
+                onClick={logout}
+                className="show-sm"
+              />
             </>
           )}
         </HStack>
@@ -77,12 +90,21 @@ export default function AdminApp() {
           />
         ) : (
           <>
-            <SegmentedControl label="Разделы" value={tab} onChange={switchTab} size="lg">
-              <SegmentedControlItem value="bookings" label="Записи" icon={<Icon icon={ClipboardList} />} />
-              <SegmentedControlItem value="schedule" label="Расписание" icon={<Icon icon={CalendarClock} />} />
-            </SegmentedControl>
+            <div className="admin-tabs">
+              <SegmentedControl label="Разделы" value={tab} onChange={switchTab} size="lg">
+                <SegmentedControlItem value="bookings" label="Записи" icon={<Icon icon={ClipboardList} />} />
+                <SegmentedControlItem value="schedule" label="Расписание" icon={<Icon icon={CalendarClock} />} />
+                <SegmentedControlItem value="news" label="Новости" icon={<Icon icon={Newspaper} />} />
+              </SegmentedControl>
+            </div>
             <VStack key={tab} gap={5} className="admin-view">
-              {tab === 'bookings' ? <BookingsView onError={onError} /> : <ScheduleView onError={onError} onDirty={onDirty} />}
+              {tab === 'bookings' ? (
+                <BookingsView onError={onError} />
+              ) : tab === 'schedule' ? (
+                <ScheduleView onError={onError} onDirty={onDirty} />
+              ) : (
+                <NewsView onError={onError} />
+              )}
             </VStack>
           </>
         )}

@@ -1,7 +1,7 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 
-from sqlalchemy import DateTime, Index, String, Text, text
+from sqlalchemy import Boolean, Date, DateTime, Index, String, Text, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -22,6 +22,31 @@ class ScheduleRow(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     data: Mapped[str] = mapped_column(Text)
+
+
+class ScheduleException(Base):
+    """Особый день: выходной или закрытые часы (поверх недельного расписания)"""
+
+    __tablename__ = "schedule_exceptions"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    closed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # JSON-список [{"start": "HH:MM", "end": "HH:MM"}]
+    blocks: Mapped[str] = mapped_column(Text, default="[]")
+    note: Mapped[str | None] = mapped_column(String(200))
+
+
+class News(Base):
+    __tablename__ = "news"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    title: Mapped[str] = mapped_column(String(150))
+    body: Mapped[str] = mapped_column(Text)
+    # Наивное UTC-время, как и у записей
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=lambda: datetime.now(UTC).replace(tzinfo=None)
+    )
+    visible_until: Mapped[date | None] = mapped_column(Date)
 
 
 class Booking(Base):

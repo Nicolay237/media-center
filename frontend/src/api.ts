@@ -18,6 +18,8 @@ export interface Day {
   date: string
   slots: Slot[]
   free_count: number
+  /** Причина закрытия или пометка администратора */
+  note: string | null
 }
 
 /** Заявка в медиастудию; start — дата и время съёмок (выбранное окно) */
@@ -36,6 +38,20 @@ export interface BookingRequest {
   planned_duration?: string
   /** Время центра без пояса: «YYYY-MM-DDTHH:MM» */
   desired_delivery?: string
+}
+
+export interface News {
+  id: number
+  title: string
+  body: string
+  created_at: string
+  visible_until: string | null // YYYY-MM-DD
+}
+
+export interface NewsIn {
+  title: string
+  body: string
+  visible_until: string | null
 }
 
 export interface Booking {
@@ -89,9 +105,7 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
         }
         const fields = [
           ...new Set(
-            body.detail
-              .map((d: { loc?: unknown[] }) => NAMES[String(d.loc?.[d.loc.length - 1])])
-              .filter(Boolean),
+            body.detail.map((d: { loc?: unknown[] }) => NAMES[String(d.loc?.[d.loc.length - 1])]).filter(Boolean),
           ),
         ]
         message = fields.length ? `Проверьте ${fields.join(' и ')}.` : 'Проверьте правильность заполнения полей.'
@@ -105,17 +119,16 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
     err.retryAfter = Number(res.headers.get('Retry-After')) || 0
     throw err
   }
+  if (res.status === 204) return undefined as T
   return res.json() as Promise<T>
 }
 
 export const api = {
   config: () => request<Config>('/api/config'),
   availability: (from: string, to: string) =>
-    request<{ timezone: string; days: Day[] }>(`/api/availability?from=${from}&to=${to}`).then(
-      (r) => r.days,
-    ),
-  book: (body: BookingRequest) =>
-    request<Booking>('/api/bookings', { method: 'POST', body: JSON.stringify(body) }),
+    request<{ timezone: string; days: Day[] }>(`/api/availability?from=${from}&to=${to}`).then((r) => r.days),
+  book: (body: BookingRequest) => request<Booking>('/api/bookings', { method: 'POST', body: JSON.stringify(body) }),
+  news: (limit = 10) => request<News[]>(`/api/news?limit=${limit}`),
 }
 
 // ---------- Админка ----------
@@ -143,10 +156,39 @@ export type LabFields = Partial<Pick<AdminBooking, 'final_duration' | 'work_time
 
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled'
 
+export interface TimeRange {
+  start: string // HH:MM[:SS]
+  end: string
+}
+
+/** Запись, попавшая в нерабочее время после изменения расписания */
+export interface Affected {
+  id: number
+  start: string
+  end: string
+  name: string
+  phone: string
+}
+
+export interface ScheduleException {
+  date: string
+  closed: boolean
+  blocks: TimeRange[]
+  note: string | null
+}
+
+export interface ExceptionIn {
+  closed: boolean
+  blocks: TimeRange[]
+  note: string | null
+  announce: { title: string; body: string; visible_until: string | null } | null
+}
+
 export interface DaySchedule {
   enabled: boolean
   start: string // HH:MM[:SS]
   end: string
+  breaks: TimeRange[]
 }
 
 export interface Schedule {
@@ -197,5 +239,21 @@ export const adminApi = {
   saveLab: (id: number, fields: LabFields) =>
     authed<AdminBooking>(`/api/admin/bookings/${id}`, { method: 'PATCH', body: JSON.stringify(fields) }),
   schedule: () => authed<Schedule>('/api/admin/schedule'),
-  saveSchedule: (s: Schedule) => authed<Schedule>('/api/admin/schedule', { method: 'PUT', body: JSON.stringify(s) }),
+  saveSchedule: (s: Schedule) =>
+    authed<{ schedule: Schedule; affected: Affected[] }>('/api/admin/schedule', {
+      method: 'PUT',
+      body: JSON.stringify(s),
+    }),
+  exceptions: (from: string, to: string) => authed<ScheduleException[]>(`/api/admin/exceptions?from=${from}&to=${to}`),
+  saveException: (day: string, body: ExceptionIn) =>
+    authed<{ exception: ScheduleException; affected: Affected[]; news: News | null }>(`/api/admin/exceptions/${day}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  deleteException: (day: string) => authed<void>(`/api/admin/exceptions/${day}`, { method: 'DELETE' }),
+  adminNews: () => authed<News[]>('/api/admin/news'),
+  createNews: (body: NewsIn) => authed<News>('/api/admin/news', { method: 'POST', body: JSON.stringify(body) }),
+  updateNews: (id: number, body: NewsIn) =>
+    authed<News>(`/api/admin/news/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  deleteNews: (id: number) => authed<void>(`/api/admin/news/${id}`, { method: 'DELETE' }),
 }

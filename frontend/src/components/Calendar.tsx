@@ -86,8 +86,17 @@ export function Calendar(p: Props) {
                 disabled={!enabled}
                 aria-pressed={isSelected}
                 aria-label={`${formatLongDate(key)}${
-                  enabled ? `, свободно: ${free}` : info?.slots.length ? ', всё занято' : info ? ', выходной' : ', недоступно'
+                  enabled
+                    ? `, свободно: ${free}`
+                    : info?.slots.length
+                      ? ', всё занято'
+                      : info
+                        ? info.note
+                          ? `, не работаем: ${info.note}`
+                          : ', выходной'
+                        : ', недоступно'
                 }`}
+                title={info?.note ?? undefined}
                 data-selected={isSelected || undefined}
                 data-today={key === p.today || undefined}
                 data-free={enabled || undefined}

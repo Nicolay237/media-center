@@ -23,6 +23,7 @@ import { api, ApiError, type Booking, type BookingRequest, type Config, type Day
 import { Backdrop, Brand, ThemeToggle } from './components/Backdrop'
 import { daysInMonth, formatDuration, formatLongDate, formatTime, localInput, parseYmd, ymd } from './dates'
 import { Calendar } from './components/Calendar'
+import { NewsFeed } from './components/NewsFeed'
 import { SlotList } from './components/SlotList'
 import { EMPTY_CONTACT, type Contact } from './contact'
 
@@ -262,6 +263,7 @@ export default function App() {
 
   return (
     <Shell>
+      <NewsFeed />
       <Stepper activeStep={activeStep} label="Шаги записи" density="compact">
         {STEPS.map((label, i) => (
           <Step key={label} step={i} label={label} />

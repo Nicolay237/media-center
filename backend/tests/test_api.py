@@ -324,3 +324,179 @@ def test_migration_adds_columns(tmp_path):
     finally:
         db.engine.dispose()
         db.engine = old_engine
+
+
+# ---------- Перерывы, особые дни, новости ----------
+
+from app.schedule import Schedule  # noqa: E402
+
+
+@pytest.fixture
+def sched(client, admin):
+    """Чистое расписание 10–14, окна по 60 минут; после теста возвращает прежнее."""
+    original = client.get("/api/admin/schedule", headers=admin).json()
+    sch = {**original, "days": [dict(d, enabled=True, start="10:00", end="14:00", breaks=[]) for d in original["days"]]}
+    sch.update(slot_minutes=60, booking_horizon_days=60, min_lead_minutes=0)
+    r = client.put("/api/admin/schedule", json=sch, headers=admin)
+    assert r.status_code == 200, r.text
+    yield sch
+    client.put("/api/admin/schedule", json=original, headers=admin)
+
+
+def day_info(client, day):
+    r = client.get("/api/availability", params={"from": day, "to": day})
+    assert r.status_code == 200
+    return r.json()["days"][0]
+
+
+def starts(day_json):
+    return [s["start"][11:16] for s in day_json["slots"]]
+
+
+def put_exc(client, admin, day, **body):
+    r = client.put(f"/api/admin/exceptions/{day}", json=body, headers=admin)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_weekly_break_removes_slots(client, admin, sched):
+    day = date.today() + timedelta(days=20)
+    assert starts(day_info(client, day)) == ["10:00", "11:00", "12:00", "13:00"]
+    sched["days"][day.weekday()]["breaks"] = [{"start": "11:00", "end": "12:00"}]
+    assert client.put("/api/admin/schedule", json=sched, headers=admin).status_code == 200
+    assert starts(day_info(client, day)) == ["10:00", "12:00", "13:00"]
+
+
+def test_break_validation_and_old_schedule_json():
+    old = (
+        '{"days": [' + ",".join(['{"enabled": true, "start": "09:00:00", "end": "18:00:00"}'] * 7) + "],"
+        ' "slot_minutes": 30, "booking_horizon_days": 30, "min_lead_minutes": 60}'
+    )
+    assert Schedule.model_validate_json(old).days[0].breaks == []
+    day = {"enabled": True, "start": "09:00", "end": "18:00"}
+    from pydantic import ValidationError
+
+    for bad in (
+        [{"start": "08:00", "end": "10:00"}],  # выходит за рабочее время
+        [{"start": "12:00", "end": "13:00"}, {"start": "12:30", "end": "14:00"}],  # пересекаются
+        [{"start": "13:00", "end": "12:00"}],  # конец раньше начала
+    ):
+        with pytest.raises(ValidationError):
+            Schedule.model_validate({**Schedule.model_validate_json(old).model_dump(), "days": [{**day, "breaks": bad}] * 7})
+
+
+def test_closed_date(client, admin, sched):
+    day = date.today() + timedelta(days=21)
+    try:
+        put_exc(client, admin, day, closed=True, note="Санитарный день")
+        info = day_info(client, day)
+        assert info["slots"] == [] and info["note"] == "Санитарный день"
+        start = f"{day}T11:00:00+03:00"
+        r = client.post("/api/bookings", json={**FORM, "start": start, "name": "А", "phone": "+7 999 123-45-67"})
+        assert r.status_code == 422
+        listed = client.get(
+            "/api/admin/exceptions", params={"from": day, "to": day}, headers=admin
+        ).json()
+        assert listed == [{"date": str(day), "closed": True, "blocks": [], "note": "Санитарный день"}]
+    finally:
+        assert client.delete(f"/api/admin/exceptions/{day}", headers=admin).status_code == 204
+    assert len(day_info(client, day)["slots"]) == 4
+
+
+def test_partial_block_and_multislot_over_break(client, admin, sched):
+    day = date.today() + timedelta(days=22)
+    try:
+        put_exc(client, admin, day, blocks=[{"start": "12:00", "end": "13:00"}], note="Съёмка в студии")
+        info = day_info(client, day)
+        assert starts(info) == ["10:00", "11:00", "13:00"]
+        assert info["note"] == "Съёмка в студии"
+        slot = next(s["start"] for s in info["slots"] if s["start"][11:16] == "11:00")
+        r = client.post(
+            "/api/bookings", json={**FORM, "start": slot, "slots": 2, "name": "Б", "phone": "+7 999 123-45-67"}
+        )
+        assert r.status_code == 422
+        assert "не помещается" in r.json()["detail"]
+    finally:
+        client.delete(f"/api/admin/exceptions/{day}", headers=admin)
+
+
+def test_exception_reports_affected_without_cancelling(client, admin, sched):
+    day = date.today() + timedelta(days=23)
+    slot = next(s["start"] for s in day_info(client, day)["slots"] if s["start"][11:16] == "11:00")
+    b = client.post("/api/bookings", json={**FORM, "start": slot, "name": "Вера", "phone": "+7 999 123-45-67"})
+    assert b.status_code == 201
+    try:
+        res = put_exc(client, admin, day, closed=True)
+        assert [a["id"] for a in res["affected"]] == [b.json()["id"]]
+        assert set(res["affected"][0]) == {"id", "start", "end", "name", "phone"}
+        assert res["news"] is None
+        items = client.get("/api/admin/bookings", headers=admin).json()
+        assert next(i for i in items if i["id"] == b.json()["id"])["status"] == "confirmed"
+        # Блок, не задевающий запись
+        res = put_exc(client, admin, day, blocks=[{"start": "13:00", "end": "14:00"}])
+        assert res["affected"] == []
+        # Недельный перерыв поверх записи отражается в ответе PUT /schedule
+        sched["days"][day.weekday()]["breaks"] = [{"start": "11:00", "end": "12:00"}]
+        r = client.put("/api/admin/schedule", json=sched, headers=admin).json()
+        assert b.json()["id"] in [a["id"] for a in r["affected"]]
+        assert r["schedule"]["days"][0]["breaks"] is not None
+    finally:
+        client.delete(f"/api/admin/exceptions/{day}", headers=admin)
+        client.patch(f"/api/admin/bookings/{b.json()['id']}", json={"status": "cancelled"}, headers=admin)
+
+
+def test_announce_creates_news(client, admin, sched):
+    day = date.today() + timedelta(days=24)
+    try:
+        res = put_exc(
+            client, admin, day, closed=True, announce={"title": "Выходной  ", "body": "Студия закрыта\nна ремонт"}
+        )
+        assert res["news"]["title"] == "Выходной"
+        titles = [n["title"] for n in client.get("/api/news").json()]
+        assert "Выходной" in titles
+        client.delete(f"/api/admin/news/{res['news']['id']}", headers=admin)
+    finally:
+        client.delete(f"/api/admin/exceptions/{day}", headers=admin)
+
+
+def test_news_crud_and_expiry(client, admin):
+    r = client.post("/api/admin/news", json={"title": "Привет", "body": "Текст\nновости"}, headers=admin)
+    assert r.status_code == 201, r.text
+    nid = r.json()["id"]
+    assert set(r.json()) == {"id", "title", "body", "created_at", "visible_until"}
+    assert nid in [n["id"] for n in client.get("/api/news").json()]
+
+    r = client.put(f"/api/admin/news/{nid}", json={"title": "Новое", "body": "Тело"}, headers=admin)
+    assert r.status_code == 200 and r.json()["title"] == "Новое"
+
+    yesterday = str(date.today() - timedelta(days=1))
+    client.put(f"/api/admin/news/{nid}", json={"title": "Старое", "body": "Тело", "visible_until": yesterday}, headers=admin)
+    assert nid not in [n["id"] for n in client.get("/api/news").json()]
+    assert nid in [n["id"] for n in client.get("/api/admin/news", headers=admin).json()]
+
+    assert client.delete(f"/api/admin/news/{nid}", headers=admin).status_code == 204
+    assert client.delete(f"/api/admin/news/{nid}", headers=admin).status_code == 404
+    assert client.put(f"/api/admin/news/{nid}", json={"title": "x", "body": "y"}, headers=admin).status_code == 404
+    assert client.post("/api/admin/news", json={"title": " ", "body": "y"}, headers=admin).status_code == 422
+    assert client.get("/api/news", params={"limit": 100}).status_code == 422
+
+
+def test_new_admin_endpoints_require_auth(client):
+    d = date.today()
+    assert client.get("/api/admin/exceptions", params={"from": d, "to": d}).status_code == 401
+    assert client.put(f"/api/admin/exceptions/{d}", json={}).status_code == 401
+    assert client.delete(f"/api/admin/exceptions/{d}").status_code == 401
+    assert client.get("/api/admin/news").status_code == 401
+    assert client.post("/api/admin/news", json={"title": "a", "body": "b"}).status_code == 401
+    assert client.put("/api/admin/news/1", json={"title": "a", "body": "b"}).status_code == 401
+    assert client.delete("/api/admin/news/1").status_code == 401
+
+
+def test_block_with_seconds_rejected(client, admin):
+    day = date.today() + timedelta(days=20)
+    r = client.put(
+        f"/api/admin/exceptions/{day}",
+        json={"blocks": [{"start": "10:00:00", "end": "10:00:30"}]},
+        headers=admin,
+    )
+    assert r.status_code == 422

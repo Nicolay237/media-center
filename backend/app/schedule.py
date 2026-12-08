@@ -3,21 +3,52 @@
 import logging
 from datetime import time
 
-from pydantic import BaseModel, Field, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 from sqlalchemy.orm import Session
 
 from .models import ScheduleRow
+
+
+class TimeRange(BaseModel):
+    start: time
+    end: time
+
+    @field_validator("start", "end")
+    @classmethod
+    def check_minutes(cls, v: time):
+        if v.second or v.microsecond or v.tzinfo is not None:
+            raise ValueError("Время в формате ЧЧ:ММ")
+        return v
+
+    @model_validator(mode="after")
+    def check_order(self):
+        if self.end <= self.start:
+            raise ValueError("Время окончания должно быть позже начала")
+        return self
+
+
+def check_no_overlap(ranges: list[TimeRange]) -> None:
+    ordered = sorted(ranges, key=lambda r: r.start)
+    for a, b in zip(ordered, ordered[1:]):
+        if b.start < a.end:
+            raise ValueError("Интервалы не должны пересекаться")
 
 
 class DaySchedule(BaseModel):
     enabled: bool
     start: time
     end: time
+    # Перерывы внутри рабочего дня (обед и т. п.); в старых сохранённых расписаниях их нет
+    breaks: list[TimeRange] = Field(default_factory=list, max_length=10)
 
     @model_validator(mode="after")
     def check_range(self):
-        if self.enabled and self.end <= self.start:
-            raise ValueError("Время окончания должно быть позже начала")
+        if self.enabled:
+            if self.end <= self.start:
+                raise ValueError("Время окончания должно быть позже начала")
+            if any(b.start < self.start or b.end > self.end for b in self.breaks):
+                raise ValueError("Перерыв должен лежать внутри рабочего времени")
+            check_no_overlap(self.breaks)
         return self
 
 

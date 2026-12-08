@@ -5,7 +5,7 @@ from typing import Annotated
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -13,9 +13,10 @@ from .admin import router as admin_router
 from .config import settings
 from .auth import booking_limiter
 from .db import Base, add_missing_columns, engine, get_db, write_lock
-from .models import Booking, BookingStatus
+from .exceptions import get_exceptions
+from .models import Booking, BookingStatus, News
 from .schedule import get_schedule
-from .schemas import MAX_BOOKING_SLOTS, AvailabilityOut, BookingCreate, BookingOut, ConfigOut, DayOut, SlotOut
+from .schemas import MAX_BOOKING_SLOTS, AvailabilityOut, BookingCreate, BookingOut, ConfigOut, DayOut, NewsOut, SlotOut, news_out
 from .slots import bookable_range, day_slots, is_bookable_start, now_local, overlaps
 
 MAX_RANGE_DAYS = 62
@@ -123,7 +124,9 @@ def get_availability(
     lo, hi = max(date_from, first), min(date_to, last)
 
     busy = []
+    excs = {}
     if lo <= hi:
+        excs = get_exceptions(db, lo, hi)
         busy = busy_intervals(
             db,
             datetime.combine(lo, datetime.min.time()),
@@ -134,15 +137,18 @@ def get_availability(
     days = []
     d = lo
     while d <= hi:
+        exc = excs.get(d)
         slots = [
             SlotOut(
                 start=aware(s),
                 end=aware(s + step),
-                available=not overlaps(s, s + step, busy) and is_bookable_start(sch, s, now) is None,
+                available=not overlaps(s, s + step, busy) and is_bookable_start(sch, s, now, exc) is None,
             )
-            for s in day_slots(sch, d)
+            for s in day_slots(sch, d, exc)
         ]
-        days.append(DayOut(date=d, slots=slots, free_count=sum(s.available for s in slots)))
+        days.append(
+            DayOut(date=d, slots=slots, free_count=sum(s.available for s in slots), note=exc.note if exc else None)
+        )
         d += timedelta(days=1)
 
     return AvailabilityOut(timezone=settings.timezone, days=days)
@@ -159,7 +165,8 @@ def create_booking(payload: BookingCreate, db: DB, request: Request):
     sch = get_schedule(db)
     now = now_local()
     start = payload.start.astimezone(settings.tz).replace(tzinfo=None)
-    if reason := is_bookable_start(sch, start, now):
+    exc = get_exceptions(db, start.date(), start.date()).get(start.date())
+    if reason := is_bookable_start(sch, start, now, exc):
         raise HTTPException(422, reason)
 
     ip = request.client.host if request.client else "unknown"
@@ -176,13 +183,22 @@ def create_booking(payload: BookingCreate, db: DB, request: Request):
 
     step = timedelta(minutes=sch.slot_minutes)
     end = start + step * payload.slots
-    # Все окна должны идти подряд в пределах рабочего дня
-    if payload.slots > 1 and end - step not in day_slots(sch, start.date()):
+    # Все окна должны быть рабочими и идти подряд (без перерывов и закрытых часов)
+    free = set(day_slots(sch, start.date(), exc))
+    if any(start + step * i not in free for i in range(payload.slots)):
         raise HTTPException(422, "Съёмка не помещается в рабочее время этого дня — выберите меньшую длительность")
     taken = HTTPException(409, "Это время только что заняли — выберите другое")
     key = phone_key(payload.phone)
 
     with write_lock:
+        # Авторитетная проверка: исключение могли изменить после ранней проверки
+        db.expire_all()
+        exc = get_exceptions(db, start.date(), start.date()).get(start.date())
+        if reason := is_bookable_start(sch, start, now, exc):
+            raise HTTPException(422, reason)
+        free = set(day_slots(sch, start.date(), exc))
+        if any(start + step * i not in free for i in range(payload.slots)):
+            raise HTTPException(422, "Съёмка не помещается в рабочее время этого дня — выберите меньшую длительность")
         if busy_intervals(db, start, end):
             raise taken
         # Ограничение на число активных будущих записей на один номер
@@ -218,6 +234,18 @@ def create_booking(payload: BookingCreate, db: DB, request: Request):
         name=booking.name,
         status=booking.status,
     )
+
+
+@app.get("/api/news", response_model=list[NewsOut])
+def public_news(db: DB, limit: Annotated[int, Query(ge=1, le=50)] = 10):
+    today = now_local().date()
+    q = (
+        select(News)
+        .where(or_(News.visible_until.is_(None), News.visible_until >= today))
+        .order_by(News.created_at.desc(), News.id.desc())
+        .limit(limit)
+    )
+    return [news_out(n) for n in db.scalars(q)]
 
 
 # --- Раздача собранного фронтенда (одна точка входа: и сайт, и API) ---
