@@ -1,4 +1,5 @@
-from datetime import date, datetime, timedelta
+import secrets
+from datetime import UTC, date, datetime, timedelta
 from math import ceil
 from typing import Annotated
 
@@ -12,7 +13,16 @@ from .auth import check_password, login_limiter, make_token, require_admin
 from .config import settings
 from .db import get_db, write_lock
 from .exceptions import dump_blocks, exc_blocks, get_exceptions
-from .models import Booking, BookingStatus, News, ScheduleException
+from .models import (
+    Booking,
+    BookingStatus,
+    News,
+    ScheduleException,
+    TelegramLink,
+    TelegramAdminSettings,
+    TelegramOutbox,
+    TelegramRecipient,
+)
 from .schedule import Schedule, get_schedule, save_schedule
 from .schemas import (
     AdminBookingOut,
@@ -24,9 +34,15 @@ from .schemas import (
     LoginOut,
     NewsIn,
     NewsOut,
+    TelegramAdminOut,
+    TelegramRecipientIn,
+    TelegramRecipientOut,
+    TelegramReminderIn,
     news_out,
 )
 from .slots import bookable_range, is_outside_schedule, now_local, overlaps
+from .telegram import booking_when, queue_message, send_test_message
+from .telegram_settings import ensure_telegram_admin_settings, list_telegram_recipients
 
 router = APIRouter(prefix="/api/admin", tags=["admin"])
 protected = APIRouter(dependencies=[Depends(require_admin)])
@@ -50,6 +66,77 @@ def too_many(seconds: int) -> HTTPException:
         f"Слишком много попыток. Попробуйте через {minutes} мин.",
         headers={"Retry-After": str(seconds)},
     )
+
+
+def telegram_admin_out(db: Session) -> TelegramAdminOut:
+    state = ensure_telegram_admin_settings(db)
+    recipients = list_telegram_recipients(db)
+    result = TelegramAdminOut(
+        enabled=bool(settings.telegram_bot_token),
+        bot_username=settings.telegram_bot_username.lstrip("@"),
+        reminder_minutes=(
+            state.reminder_minutes if state.reminder_minutes is not None else settings.telegram_reminder_minutes
+        ),
+        recipients=[TelegramRecipientOut(chat_id=r.chat_id, name=r.name) for r in recipients],
+    )
+    db.commit()
+    return result
+
+
+@protected.get("/telegram", response_model=TelegramAdminOut)
+def get_telegram_admin_config(db: DB):
+    return telegram_admin_out(db)
+
+
+@protected.patch("/telegram", response_model=TelegramAdminOut)
+def update_telegram_admin_config(body: TelegramReminderIn, db: DB):
+    with write_lock:
+        state = ensure_telegram_admin_settings(db)
+        state.reminder_minutes = body.reminder_minutes
+        db.commit()
+    return telegram_admin_out(db)
+
+
+@protected.post("/telegram/recipients", response_model=TelegramAdminOut)
+def add_telegram_recipient(body: TelegramRecipientIn, db: DB):
+    with write_lock:
+        ensure_telegram_admin_settings(db)
+        if db.get(TelegramRecipient, body.chat_id) is not None:
+            raise HTTPException(409, "Получатель с таким Telegram ID уже добавлен")
+        db.add(TelegramRecipient(chat_id=body.chat_id, name=body.name))
+        db.commit()
+    return telegram_admin_out(db)
+
+
+@protected.delete("/telegram/recipients/{chat_id}", response_model=TelegramAdminOut)
+def remove_telegram_recipient(chat_id: str, db: DB):
+    with write_lock:
+        recipient = db.get(TelegramRecipient, chat_id)
+        if recipient is None:
+            raise HTTPException(404, "Получатель не найден")
+        db.delete(recipient)
+        # Удаляем ожидающие новые заявки как в новой очереди, так и в формате старой версии.
+        for row in db.scalars(select(TelegramOutbox).where(
+            TelegramOutbox.chat_id == chat_id,
+            TelegramOutbox.delivered_at.is_(None),
+        )):
+            if row.kind == "admin_booking" or (
+                row.kind == "event" and row.message.startswith("Новая запись №")
+            ):
+                row.delivered_at = datetime.now(UTC).replace(tzinfo=None)
+        db.commit()
+    return telegram_admin_out(db)
+
+
+@protected.post("/telegram/recipients/{chat_id}/test")
+async def test_telegram_recipient(chat_id: str, db: DB):
+    if db.get(TelegramRecipient, chat_id) is None:
+        raise HTTPException(404, "Получатель не найден")
+    if not settings.telegram_bot_token:
+        raise HTTPException(503, "Telegram-бот не настроен")
+    if not await send_test_message(chat_id):
+        raise HTTPException(502, "Не удалось отправить сообщение в Telegram. Проверьте токен и доступ бота.")
+    return {"ok": True}
 
 
 @router.post("/login", response_model=LoginOut)
@@ -95,6 +182,7 @@ def set_status(booking_id: int, body: BookingStatusIn, db: DB):
 
 
 def _apply_status(db: Session, b: Booking, body: BookingStatusIn, conflict: HTTPException) -> AdminBookingOut:
+    previous_status = b.status
     restoring = body.status is not None and body.status != BookingStatus.CANCELLED
     if b.status == BookingStatus.CANCELLED and restoring:
         clash = db.scalar(
@@ -113,6 +201,11 @@ def _apply_status(db: Session, b: Booking, body: BookingStatusIn, conflict: HTTP
         if field == "status" and value is None:
             continue
         setattr(b, field, value)
+    if previous_status != BookingStatus.CANCELLED and b.status == BookingStatus.CANCELLED:
+        link = db.get(TelegramLink, b.id)
+        if link and link.chat_id:
+            queue_message(db, f"cancel-{b.id}-{secrets.token_urlsafe(12)}", link.chat_id,
+                          f"Администратор отменил вашу запись №{b.id} на {booking_when(b)}.", booking_id=b.id)
     try:
         db.commit()
     except IntegrityError:

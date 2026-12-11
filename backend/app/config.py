@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     booking_max_per_hour: int = 10
     booking_max_per_phone: int = 3
 
+    telegram_bot_token: str = ""
+    telegram_bot_username: str = ""
+    telegram_admin_chat_id: str = ""
+    telegram_reminder_minutes: int = 1440
+
     cors_origins: list[str] = ["http://localhost:5180", "http://127.0.0.1:5180"]
 
     # Собранный фронтенд (npm run build). Если папка есть — бэкенд раздаёт сайт сам

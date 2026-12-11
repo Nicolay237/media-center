@@ -79,6 +79,16 @@ export function Success({ booking, summary, onDone }: Props) {
         {booking.name}, время съёмок за вами. Номер заявки — <b>№{booking.id}</b>. Сотрудник медиастудии
         свяжется с вами, если понадобятся детали.
       </Text>
+      {booking.telegram_url && (
+        <VStack gap={1} hAlign="center">
+          <a href={booking.telegram_url} target="_blank" rel="noreferrer">
+            Получать напоминания в Telegram
+          </a>
+          <Text as="p" color="secondary" justify="center" textWrap="pretty">
+            Нажмите «Запустить» в Telegram, чтобы получать напоминания о записи и уведомления об отмене.
+          </Text>
+        </VStack>
+      )}
       <Button label="Новая заявка" icon={<Icon icon={Plus} />} onClick={onDone} />
     </VStack>
   )

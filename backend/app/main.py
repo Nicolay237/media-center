@@ -1,3 +1,4 @@
+import asyncio
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from typing import Annotated
@@ -18,6 +19,8 @@ from .models import Booking, BookingStatus, News
 from .schedule import get_schedule
 from .schemas import MAX_BOOKING_SLOTS, AvailabilityOut, BookingCreate, BookingOut, ConfigOut, DayOut, NewsOut, SlotOut, news_out
 from .slots import bookable_range, day_slots, is_bookable_start, now_local, overlaps
+from .telegram import TelegramWorker, admin_booking_message, new_link, queue_message
+from .telegram_settings import telegram_recipient_chat_ids
 
 MAX_RANGE_DAYS = 62
 
@@ -26,7 +29,17 @@ MAX_RANGE_DAYS = 62
 async def lifespan(_: FastAPI):
     Base.metadata.create_all(engine)
     add_missing_columns()
-    yield
+    worker = TelegramWorker()
+    task = asyncio.create_task(worker.run()) if settings.telegram_bot_token else None
+    try:
+        yield
+    finally:
+        if task:
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass
 
 
 app = FastAPI(
@@ -221,6 +234,18 @@ def create_booking(payload: BookingCreate, db: DB, request: Request):
         )
         db.add(booking)
         try:
+            db.flush()
+            telegram_url = new_link(db, booking)
+            if settings.telegram_bot_token:
+                for chat_id in telegram_recipient_chat_ids(db):
+                    queue_message(
+                        db,
+                        f"booking-{booking.id}-{chat_id}",
+                        chat_id,
+                        admin_booking_message(booking),
+                        booking_id=booking.id,
+                        kind="admin_booking",
+                    )
             db.commit()
         except IntegrityError:
             db.rollback()
@@ -233,6 +258,7 @@ def create_booking(payload: BookingCreate, db: DB, request: Request):
         end=aware(booking.end_at),
         name=booking.name,
         status=booking.status,
+        telegram_url=telegram_url,
     )
 
 

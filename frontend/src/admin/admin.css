@@ -254,6 +254,54 @@
   overflow-wrap: anywhere;
 }
 
+/* ---------- Telegram ---------- */
+.telegram-admin,
+.telegram-admin > *,
+.telegram-admin form,
+.telegram-recipient__identity {
+  min-width: 0;
+}
+.telegram-admin__form {
+  max-width: 560px;
+}
+.telegram-recipients {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.telegram-recipient {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-3);
+  min-width: 0;
+  padding-block: var(--spacing-3);
+  border-top: 1px solid var(--color-border);
+}
+.telegram-recipient__identity {
+  flex: 1 1 160px;
+  overflow-wrap: anywhere;
+}
+.telegram-recipient__actions {
+  flex: 0 1 auto;
+}
+.telegram-admin a {
+  color: var(--color-text-accent);
+  overflow-wrap: anywhere;
+}
+.admin-tabs {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+.admin-tabs .astryx-segmented-control {
+  width: max-content;
+  min-width: 100%;
+}
+
 /* Плашка несохранённых изменений */
 .savebar {
   position: fixed;
@@ -300,7 +348,7 @@
 }
 
 @media (max-width: 480px) {
-  /* Три раздела на узком телефоне помещаются только без значков */
+  /* Узкая навигация прокручивается по горизонтали без потери разделов */
   .admin-tabs svg {
     display: none;
   }

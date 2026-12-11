@@ -60,6 +60,7 @@ export interface Booking {
   end: string
   name: string
   status: string
+  telegram_url?: string | null
 }
 
 export class ApiError extends Error {
@@ -198,6 +199,18 @@ export interface Schedule {
   min_lead_minutes: number
 }
 
+export interface TelegramRecipient {
+  chat_id: string
+  name: string
+}
+
+export interface TelegramSettings {
+  enabled: boolean
+  bot_username: string
+  reminder_minutes: number
+  recipients: TelegramRecipient[]
+}
+
 const TOKEN_KEY = 'mc-admin-token'
 
 export const adminToken = {
@@ -226,6 +239,25 @@ export const adminApi = {
     request<{ token: string; expires_at: number }>('/api/admin/login', {
       method: 'POST',
       body: JSON.stringify({ password }),
+    }),
+  telegram: () => authed<TelegramSettings>('/api/admin/telegram'),
+  saveTelegramReminder: (reminder_minutes: number) =>
+    authed<TelegramSettings>('/api/admin/telegram', {
+      method: 'PATCH',
+      body: JSON.stringify({ reminder_minutes }),
+    }),
+  addTelegramRecipient: (body: TelegramRecipient) =>
+    authed<TelegramSettings>('/api/admin/telegram/recipients', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  deleteTelegramRecipient: (chatId: string) =>
+    authed<TelegramSettings>(`/api/admin/telegram/recipients/${encodeURIComponent(chatId)}`, {
+      method: 'DELETE',
+    }),
+  testTelegramRecipient: (chatId: string) =>
+    authed<{ ok: boolean }>(`/api/admin/telegram/recipients/${encodeURIComponent(chatId)}/test`, {
+      method: 'POST',
     }),
   bookings: (from?: string, to?: string) => {
     const q = new URLSearchParams()

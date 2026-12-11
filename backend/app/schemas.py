@@ -127,6 +127,46 @@ class BookingOut(BaseModel):
     end: datetime
     name: str
     status: str
+    telegram_url: str | None = None
+
+
+class TelegramRecipientIn(BaseModel):
+    chat_id: str = Field(min_length=1, max_length=16)
+    name: str = Field(min_length=1, max_length=80)
+
+    @field_validator("chat_id", mode="before")
+    @classmethod
+    def valid_chat_id(cls, value):
+        value = value.strip() if isinstance(value, str) else value
+        if not isinstance(value, str) or not value.isascii() or not value.isdigit() or value.startswith("0"):
+            raise ValueError("Укажите положительный Telegram ID из /id, без ведущих нулей")
+        return value
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def clean_recipient_name(cls, value):
+        value = value.strip() if isinstance(value, str) else value
+        if not isinstance(value, str) or not value:
+            raise ValueError("Укажите имя получателя")
+        if CONTROL_CHARS.search(value):
+            raise ValueError("Имя содержит недопустимые символы")
+        return value
+
+
+class TelegramReminderIn(BaseModel):
+    reminder_minutes: int = Field(ge=1, le=10080)
+
+
+class TelegramRecipientOut(BaseModel):
+    chat_id: str
+    name: str
+
+
+class TelegramAdminOut(BaseModel):
+    enabled: bool
+    bot_username: str
+    reminder_minutes: int
+    recipients: list[TelegramRecipientOut]
 
 
 # ---------- Админка ----------
