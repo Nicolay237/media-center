@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { Icon } from '@astryxdesign/core/Icon'
+import { HStack } from '@astryxdesign/core/HStack'
 import { Text } from '@astryxdesign/core/Text'
 import { VStack } from '@astryxdesign/core/VStack'
-import { Plus } from 'lucide-react'
+import { Mail, Plus, Send } from 'lucide-react'
 import type { Booking } from '../api'
 
 /** Круг с мягкими волнами по краю */
@@ -70,25 +71,45 @@ export function Success({ booking, summary, onDone }: Props) {
         </svg>
       </span>
       <h2 className="success__title" ref={titleRef} tabIndex={-1}>
-        Заявка отправлена!
+        Вы записаны на съёмку
       </h2>
       <Text type="large" weight="semibold" color="accent">
         {summary}
       </Text>
       <Text as="p" color="secondary" justify="center" textWrap="pretty">
-        {booking.name}, время съёмок за вами. Номер заявки — <b>№{booking.id}</b>. Сотрудник медиастудии
-        свяжется с вами, если понадобятся детали.
+        {booking.name}, ваша заявка №{booking.id} принята. Если понадобятся подробности, мы свяжемся с вами.
       </Text>
-      {booking.telegram_url && (
-        <VStack gap={1} hAlign="center">
-          <a href={booking.telegram_url} target="_blank" rel="noreferrer">
-            Получать напоминания в Telegram
-          </a>
+      <VStack as="section" gap={2} hAlign="center" className="success__notifications">
+        <h3 className="success__notifications-title">
+          {booking.telegram_url ? 'Куда присылать уведомления?' : 'Уведомления'}
+        </h3>
+        <Text as="p" color="secondary" justify="center" textWrap="pretty">
+          {booking.telegram_url
+            ? 'Напомним о съёмке и сообщим, если запись отменят.'
+            : 'Telegram временно недоступен. Уведомления по почте появятся позже.'}
+        </Text>
+        <HStack as="nav" gap={1.5} hAlign="center" wrap="wrap" className="success__notification-actions">
+          <Button
+            variant="primary"
+            label="Telegram"
+            icon={<Icon icon={Send} />}
+            isDisabled={!booking.telegram_url}
+            {...(booking.telegram_url
+              ? { href: booking.telegram_url, target: '_blank', rel: 'noreferrer' }
+              : {})}
+          />
+          <Button
+            label="По почте · Скоро"
+            icon={<Icon icon={Mail} />}
+            isDisabled
+          />
+        </HStack>
+        {booking.telegram_url && (
           <Text as="p" color="secondary" justify="center" textWrap="pretty">
-            Нажмите «Запустить» в Telegram, чтобы получать напоминания о записи и уведомления об отмене.
+            Откройте Telegram и нажмите «Запустить», чтобы подключить уведомления.
           </Text>
-        </VStack>
-      )}
+        )}
+      </VStack>
       <Button label="Новая заявка" icon={<Icon icon={Plus} />} onClick={onDone} />
     </VStack>
   )

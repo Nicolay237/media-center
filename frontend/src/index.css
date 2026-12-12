@@ -495,6 +495,33 @@ body {
   font-weight: var(--font-weight-bold);
   color: var(--color-text-primary);
 }
+.success__notifications {
+  width: min(100%, 34rem);
+  padding-block: var(--spacing-4);
+  border-block: 1px solid var(--color-border);
+}
+.success__notifications-title {
+  margin: 0;
+  font-size: var(--text-heading-4-size);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+.success__notification-actions {
+  width: 100%;
+}
+.success__notification-actions > * {
+  flex: 1 1 11rem;
+}
+@media (max-width: 480px) {
+  .success__notification-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .success__notification-actions > * {
+    flex-basis: auto;
+    width: 100%;
+  }
+}
 
 .confetti {
   position: absolute;
